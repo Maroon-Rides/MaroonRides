@@ -518,6 +518,7 @@
   // The sheet animates closed before the page changes.
   let isClosing = false;
   beforeNavigate((navigation) => {
+    if (navigation.willUnload) return;
     if (!isClosing && visible) {
       const targetUrl = navigation.to?.url.pathname;
       if (targetUrl && targetUrl !== navigation.from?.url.pathname) {
