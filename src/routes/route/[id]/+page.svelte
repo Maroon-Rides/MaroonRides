@@ -10,7 +10,7 @@
   import Toggle from '$lib/components/ui/toggle/toggle.svelte';
   import { useAlerts, useRoute } from '$lib/data/app';
   import { frontPageManager } from '$lib/managers/frontpage.manager.svelte';
-  import { EstimateMessage } from '$lib/data/stop_estimates';
+  import { departureStop, EstimateMessage } from '$lib/data/stop_estimates';
   import { liveDataManager } from '$lib/managers/live-data.manager.svelte';
   import { mapManager } from '$lib/managers/map.manager.svelte';
   import { Bell, BellRing, CloudOff, Star } from '@lucide/svelte';
@@ -102,17 +102,11 @@
           <hr class="ml-4" />
         {/if}
         {#each selectedDirection?.stops ?? [] as stop, i (`${stop.id}-${selectedDirection?.id}-${i}`)}
-          {@const wrapsAround = route.isLoop && i === (selectedDirection?.stops.length ?? 0) - 1}
-          {@const altDirection = wrapsAround
-            ? route.directions.length > 1
-              ? (route.directions.find((d) => d.id !== selectedDirection.id) ?? selectedDirection)
-              : selectedDirection
-            : selectedDirection}
           <StopRow
             {stop}
             direction={selectedDirection}
             {route}
-            estimateStop={wrapsAround ? altDirection?.stops[0] : undefined}
+            estimateStop={departureStop(route, selectedDirection, stop)}
           />
           {#if i < (selectedDirection?.stops.length ?? 0) - 1}
             <hr class="ml-4" />

@@ -6,6 +6,7 @@
     type MapCircleStyle,
   } from '$lib/components/ui/map/MapCircleLayer.svelte';
   import { useRoutes, useVehicles } from '$lib/data/app';
+  import { departureStop } from '$lib/data/stop_estimates';
   import { type Bus, type Direction, type Location, type Route, type Stop } from '$lib/data/types';
   import { mapManager } from '$lib/managers/map.manager.svelte';
   import { themeManager } from '$lib/managers/theme.manager.svelte';
@@ -149,10 +150,11 @@
     if (!route || mapManager.selected?.type !== 'stop') return null;
 
     const stopId = mapManager.selected.id;
-    const stop = stopsByDirection
-      .flatMap(({ stops }) => stops)
-      .find((candidate) => candidate.id === stopId);
-    return stop ? { route, stop } : null;
+    for (const { direction, stops } of stopsByDirection) {
+      const stop = stops.find((candidate) => candidate.id === stopId);
+      if (stop) return { route, stop, estimateStop: departureStop(route, direction, stop) };
+    }
+    return null;
   });
 </script>
 
@@ -241,8 +243,8 @@
 {#each selectedBus ? [selectedBus] : [] as bus (bus.id)}
   <BusPopup {bus} />
 {:else}
-  {#each selectedStop ? [selectedStop] : [] as { route, stop } (stop.id)}
-    <StopPopup {route} {stop} onclose={() => (mapManager.selected = null)} />
+  {#each selectedStop ? [selectedStop] : [] as { route, stop, estimateStop } (stop.id)}
+    <StopPopup {route} {stop} {estimateStop} onclose={() => (mapManager.selected = null)} />
   {/each}
 {/each}
 

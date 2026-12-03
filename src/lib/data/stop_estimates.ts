@@ -1,10 +1,25 @@
-import { EstimateSource, type StopEstimates, type TimeEstimate } from '$lib/data/types';
+import {
+  EstimateSource,
+  type Direction,
+  type Route,
+  type Stop,
+  type StopEstimates,
+  type TimeEstimate,
+} from '$lib/data/types';
 import { DateTime, Duration } from 'luxon';
 
 // A bus that left a minute ago is often still at the stop.
 const DEPARTED_GRACE = Duration.fromObject({ minutes: 1 });
 
 const departsAt = (estimate: TimeEstimate) => estimate.estimatedTime ?? estimate.scheduledTime;
+
+/** On a loop, a bus at the end of one direction leaves again from the start of the next. */
+export function departureStop(route: Route, direction: Direction, stop: Stop): Stop {
+  if (!route.isLoop || !stop.isLastOnDirection) return stop;
+
+  const next = route.directions.find((d) => d.id !== direction.id) ?? direction;
+  return next.stops[0] ?? stop;
+}
 
 export function toTimeEstimate(
   scheduledTime: DateTime,

@@ -1,7 +1,14 @@
-import { EstimateSource, type TimeEstimate } from '$lib/data/types';
+import {
+  EstimateSource,
+  type Direction,
+  type Route,
+  type Stop,
+  type TimeEstimate,
+} from '$lib/data/types';
 import { DateTime } from 'luxon';
 import { describe, expect, it } from 'vitest';
 import {
+  departureStop,
   estimateStatusMessage,
   EstimateMessage,
   resolveStopEstimates,
@@ -98,5 +105,54 @@ describe('estimateStatusMessage', () => {
     expect(estimateStatusMessage(live('2026-10-10T12:03:00'))).toBe('3 min late');
     expect(estimateStatusMessage(live('2026-10-10T11:58:00'))).toBe('2 min early');
     expect(estimateStatusMessage(live(null))).toBe(EstimateMessage.ON_TIME);
+  });
+});
+
+describe('departureStop', () => {
+  const stop = (id: string, isLastOnDirection = false): Stop => ({
+    id,
+    name: id,
+    location: { latitude: 0, longitude: 0 },
+    amenities: [],
+    isTimepoint: true,
+    isLastOnDirection,
+  });
+  const direction = (id: string, stops: Stop[]): Direction => ({
+    id,
+    name: id,
+    pathPoints: [],
+    stops,
+    isOnlyDirection: false,
+  });
+  const route = (directions: Direction[], isLoop = true): Route => ({
+    id: 'route',
+    name: 'route',
+    routeCode: '04',
+    lightColor: '',
+    darkColor: '',
+    directions,
+    bounds: [],
+    isLoop,
+  });
+
+  const mscArrival = stop('msc-arrival', true);
+  const mscDeparture = stop('msc-departure');
+  const outbound = direction('outbound', [stop('fish-pond'), mscArrival]);
+  const inbound = direction('inbound', [mscDeparture, stop('fish-pond', true)]);
+
+  it('uses the next direction’s first stop for the end of a loop', () => {
+    expect(departureStop(route([outbound, inbound]), outbound, mscArrival)).toBe(mscDeparture);
+  });
+
+  it('wraps to its own first stop on a single-direction loop', () => {
+    const first = stop('first');
+    const last = stop('last', true);
+    const loop = direction('loop', [first, last]);
+    expect(departureStop(route([loop]), loop, last)).toBe(first);
+  });
+
+  it('keeps the stop when it is not the end of a loop', () => {
+    expect(departureStop(route([outbound, inbound], false), outbound, mscArrival)).toBe(mscArrival);
+    expect(departureStop(route([outbound, inbound]), inbound, mscDeparture)).toBe(mscDeparture);
   });
 });

@@ -11,14 +11,15 @@
   type Props = {
     route: Route;
     stop: Stop;
+    estimateStop: Stop;
     onclose?: () => void;
   };
 
-  let { stop, route, onclose }: Props = $props();
+  let { stop, estimateStop, route, onclose }: Props = $props();
 
   const tint = $derived(themeManager.tintFor(route));
 
-  const stopEstimates = useStopEstimate(() => ({ stop }));
+  const stopEstimates = useStopEstimate(() => ({ stop: estimateStop }));
   const estimates = $derived(stopEstimates.data.estimates);
 </script>
 
