@@ -20,6 +20,6 @@
   type="time"
   value={value.toFormat('HH:mm')}
   oninput={handleInput}
-  onmousedown={(e) => e.stopPropagation()}
+  onpointerdown={(e) => e.stopPropagation()}
   class="w-auto appearance-none tabular-nums [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
 />

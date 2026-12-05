@@ -31,7 +31,7 @@
     type="text"
     placeholder="Enter a Location"
     class={cn('flex-1', isMyLocation && 'text-blue-500')}
-    onmousedown={(e) => e.stopPropagation()}
+    onpointerdown={(e) => e.stopPropagation()}
     bind:value
     {oninput}
     {onfocus}

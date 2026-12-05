@@ -47,8 +47,9 @@ const MOUSE_SLOP_PX = 3;
 /** Touches starting this close to the bottom edge belong to the OS home gesture. */
 const HOME_GESTURE_ZONE_PX = 24;
 const AT_REST_TOLERANCE_PX = 0.5;
-const DISCRETE_WHEEL_DELTA_PX = 50;
 const WHEEL_STEP_THRESHOLD_PX = 12;
+/** Longer than any gap between momentum events, shorter than a person clicking a wheel twice. */
+const WHEEL_PAUSE_MS = 100;
 /** Scrolling can't collapse the sheet below its second-largest snap point. */
 const WHEEL_LOWEST_SNAP_FROM_TOP = 1;
 /** Just under the layout's page layer (z-10), so the incoming sheet covers the outgoing one. */
@@ -174,6 +175,8 @@ export class SheetManager {
     if (isMouse && (e.button !== 0 || !fromHandle)) return;
     if (!isMouse && e.clientY > window.innerHeight - HOME_GESTURE_ZONE_PX) return;
 
+    // Capturing on the pressed element keeps the release in the sheet and its click on that element.
+    if (e.target instanceof Element) e.target.setPointerCapture(e.pointerId);
     this.measureContent();
     this.#resetWheel();
     this.#pointerId = e.pointerId;
@@ -234,8 +237,8 @@ export class SheetManager {
   };
 
   /**
-   * Scrolling either moves the sheet one snap point or scrolls the content. Trackpad momentum
-   * never switches between them, so a fling stops at the edge; fresh input from the user does.
+   * Each swipe or wheel spin either moves the sheet one snap point or scrolls the content. Its
+   * momentum never switches between them, so a fling stops at the edge.
    */
   onWheel = (e: WheelEvent) => {
     if (e.ctrlKey || this.#mode !== GestureMode.IDLE) return;
@@ -248,8 +251,11 @@ export class SheetManager {
     const delta = wheel.axisDelta[1];
     if (delta === 0) return;
 
-    const fresh = wheel.isStart || this.#isFreshWheelInput(delta, wheel.isMomentum);
-    if (this.#wheelMode === WheelMode.NONE || fresh) {
+    // Momentum never reverses or pauses, so either one is the user scrolling again.
+    const reversed = Math.sign(delta) === -Math.sign(this.#lastWheelDelta);
+    const sincePrevious = wheel.event.timeStamp - (wheel.previous?.event.timeStamp ?? 0);
+    const paused = sincePrevious > WHEEL_PAUSE_MS;
+    if (wheel.isStart || reversed || paused || this.#wheelMode === WheelMode.NONE) {
       this.#wheelMode = this.#startingWheelMode(delta);
       this.#wheelSheetDelta = 0;
     }
@@ -261,19 +267,6 @@ export class SheetManager {
       this.#wheelSheet(delta);
     }
   };
-
-  /** Mouse wheels send each notch as one big delta, often too close together to be separate swipes. */
-  #isFreshWheelInput(delta: number, isMomentum: boolean) {
-    const fresh =
-      (!isMomentum && Math.abs(delta) >= DISCRETE_WHEEL_DELTA_PX) ||
-      Math.sign(delta) !== Math.sign(this.#lastWheelDelta);
-    const pullingPastListTop = this.#scroll.value <= AT_REST_TOLERANCE_PX && delta < 0;
-    return (
-      fresh &&
-      (this.#wheelMode === WheelMode.SPENT ||
-        (this.#wheelMode === WheelMode.SCROLL && pullingPastListTop))
-    );
-  }
 
   #startingWheelMode(delta: number) {
     const expanded = this.snapIndex === this.#lastIndex;
@@ -335,7 +328,6 @@ export class SheetManager {
 
     this.#mode = scrollFirst ? GestureMode.SCROLL : GestureMode.SHEET;
     this.#startPointerY = e.clientY;
-    this.#els?.root.setPointerCapture(e.pointerId);
   }
 
   #dragSheet(pointerY: number) {
@@ -361,7 +353,7 @@ export class SheetManager {
     const raw = this.#startScroll + (this.#startPointerY - pointerY);
     const max = this.#maxScroll(0);
 
-    if (raw < 0 && !this.#fromHandle) {
+    if (raw < 0) {
       this.#scroll.set(0);
       this.#mode = GestureMode.SHEET;
       this.#startPointerY += this.#startScroll;
@@ -370,8 +362,7 @@ export class SheetManager {
       return;
     }
 
-    if (raw < 0) this.#scroll.set(rubberband(raw, this.#contentHeight));
-    else if (raw > max) this.#scroll.set(max + rubberband(raw - max, this.#contentHeight));
+    if (raw > max) this.#scroll.set(max + rubberband(raw - max, this.#contentHeight));
     else this.#scroll.set(raw);
   }
 

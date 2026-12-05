@@ -11,6 +11,7 @@
   import { cn, type WithElementRef } from '$lib/utils.js';
   import { SIDE_SHEET_GUTTER_PX, SIDE_SHEET_WIDTH_PX, sideSheetLayout } from '$lib/utils/layout';
   import { onMount, setContext, type Snippet } from 'svelte';
+  import { on } from 'svelte/events';
   import type { HTMLAttributes } from 'svelte/elements';
   import { SheetManager, type SnapPoint } from './sheet.manager.svelte';
 
@@ -54,14 +55,6 @@
     if (to?.url.pathname !== from?.url.pathname) sheet.exitAsGhost();
   });
 
-  /** Svelte registers wheel listeners as passive, which would ignore preventDefault. */
-  const listen = (type: string, handler: (e: never) => void, capture = false) => {
-    return (node: HTMLElement) => {
-      node.addEventListener(type, handler as EventListener, { passive: false, capture });
-      return () => node.removeEventListener(type, handler as EventListener, { capture });
-    };
-  };
-
   onMount(() => {
     sheet.attach({ root, frame, content, inner });
     sheet.measureViewport();
@@ -95,14 +88,14 @@
   onpointermove={(e) => sheet.onPointerMove(e)}
   onpointerup={(e) => sheet.onPointerUp(e)}
   onpointercancel={sheet.cancelGesture}
-  {@attach listen('click', sheet.onClickCapture, true)}
+  onclickcapture={sheet.onClickCapture}
   {...restProps}
 >
   <div
     bind:this={frame}
     class="flex w-full touch-none flex-col will-change-transform"
     style:height="calc({sheet.maxSnapPx}px + env(safe-area-inset-bottom))"
-    {@attach listen('wheel', sheet.onWheel)}
+    {@attach (node) => on(node, 'wheel', sheet.onWheel, { passive: false })}
   >
     <Card.Root
       bind:ref
