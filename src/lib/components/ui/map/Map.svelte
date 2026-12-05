@@ -1,11 +1,12 @@
 <script module lang="ts">
   import MapLibreGL from 'maplibre-gl';
-  import { PMTiles, Protocol } from 'pmtiles';
+  import { PMTiles, Protocol, ResolvedValueCache } from 'pmtiles';
   import { BufferSource } from './buffer-source';
-  import { BASEMAP_URL } from './map-style';
+  import { BASEMAP_SOURCE, BASEMAP_URL } from './map-style';
 
   // Module scope starts the download when the app loads instead of when the map mounts.
-  const basemap = new PMTiles(new BufferSource(BASEMAP_URL));
+  // ResolvedValueCache drops a failed header read, so a later read can retry the download.
+  const basemap = new PMTiles(new BufferSource(BASEMAP_URL), new ResolvedValueCache());
   const protocol = new Protocol({ errorOnMissingTile: true });
   protocol.add(basemap);
   MapLibreGL.addProtocol('pmtiles', protocol.tile);
@@ -49,6 +50,8 @@
   const INITIAL_ZOOM = 13;
   // Lets the map zoom in past the deepest tiles in the archive.
   const OVERZOOM_LEVELS = 2;
+  // After these run out, the basemap only retries when the device comes back online.
+  const BASEMAP_RETRY_DELAYS_MS = [1_000, 5_000, 15_000, 60_000];
 
   let {
     children,
@@ -137,14 +140,43 @@
     mapInstance.setStyle(requestedStyle, { transformStyle });
     map = mapInstance;
 
-    basemap.getHeader().then((h) => {
-      if (map !== mapInstance) return;
-
-      bounds = new MapLibreGL.LngLatBounds([h.minLon, h.minLat], [h.maxLon, h.maxLat]);
-      mapInstance.setMaxBounds(bounds);
-      mapInstance.setMaxZoom(h.maxZoom + OVERZOOM_LEVELS);
-    });
+    applyBasemapLimits(mapInstance);
   });
+
+  function applyBasemapLimits(mapInstance: MapLibreGL.Map, retryDelays = BASEMAP_RETRY_DELAYS_MS) {
+    basemap
+      .getHeader()
+      .then((h) => {
+        if (map !== mapInstance) return;
+
+        bounds = new MapLibreGL.LngLatBounds([h.minLon, h.minLat], [h.maxLon, h.maxLat]);
+        mapInstance.setMaxBounds(bounds);
+        mapInstance.setMaxZoom(h.maxZoom + OVERZOOM_LEVELS);
+      })
+      .catch(() => {
+        const [delay, ...laterDelays] = retryDelays;
+        const pending = new AbortController();
+
+        const retry = () => {
+          if (pending.signal.aborted) return;
+          pending.abort();
+          retryBasemap(mapInstance, laterDelays);
+        };
+
+        window.addEventListener('online', retry, { signal: pending.signal });
+        if (delay !== undefined) setTimeout(retry, delay);
+      });
+  }
+
+  function retryBasemap(mapInstance: MapLibreGL.Map, retryDelays: number[]) {
+    if (map !== mapInstance) return;
+
+    // Setting the same url makes MapLibre request the basemap and its tiles again.
+    const source = mapInstance.getSource<MapLibreGL.VectorTileSource>(BASEMAP_SOURCE);
+    if (source?.url) source.setUrl(source.url);
+
+    applyBasemapLimits(mapInstance, retryDelays);
+  }
 
   $effect(() => {
     const style = currentStyle;

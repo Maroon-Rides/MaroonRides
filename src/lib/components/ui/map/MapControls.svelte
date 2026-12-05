@@ -75,6 +75,7 @@
       variant="outline"
       size="icon-xl"
       onclick={handleLocate}
+      disabled={!mapCtx.getBounds()}
       aria-label="Locate"
       class="dark:bg-card"
     >

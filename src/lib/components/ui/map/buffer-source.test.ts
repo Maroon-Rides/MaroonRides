@@ -43,6 +43,20 @@ describe('BufferSource', () => {
     await expect(source.getBytes(0, 1)).rejects.toThrow('404');
   });
 
+  it('downloads again on the next read after a failed download', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockImplementation(async () => new Response(ARCHIVE.slice()));
+    const source = new BufferSource(ARCHIVE_URL, fetcher);
+
+    await expect(source.getBytes(0, 1)).rejects.toThrow('Failed to fetch');
+    const { data } = await source.getBytes(1, 2);
+
+    expect([...new Uint8Array(data)]).toEqual([1, 2]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it('keys the archive by its url so the map style can reference it', () => {
     expect(new BufferSource(ARCHIVE_URL, fetcherFor(ARCHIVE)).getKey()).toBe(ARCHIVE_URL);
   });

@@ -1,6 +1,6 @@
 import type { StyleSpecification, VectorSourceSpecification } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
-import { BASEMAP_URL, resolveMapStyle } from './map-style';
+import { BASEMAP_SOURCE, BASEMAP_URL, resolveMapStyle } from './map-style';
 import darkStyle from './styles/dark.json';
 import lightStyle from './styles/light.json';
 
@@ -35,7 +35,7 @@ describe.each([
   ['dark', darkStyle],
 ])('%s style', (_name, style) => {
   it('reads the basemap from the bundled archive', () => {
-    const basemap = style.sources.protomaps as VectorSourceSpecification;
+    const basemap = style.sources[BASEMAP_SOURCE] as VectorSourceSpecification;
 
     expect(basemap.url).toBe(`pmtiles://${BASEMAP_URL}`);
   });
