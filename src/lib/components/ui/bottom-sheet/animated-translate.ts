@@ -1,6 +1,4 @@
-import { type Trajectory, valueAt, velocityAt } from './physics';
-
-export const translateY = (px: number) => `translate3d(0, ${px}px, 0)`;
+import { type Trajectory, valueAt } from './physics';
 
 /** Which way the element moves as the value grows. */
 export enum TranslateDirection {
@@ -9,19 +7,16 @@ export enum TranslateDirection {
 }
 
 /**
- * Drives an element's vertical translate. Animations are handed to the Web Animations API so the
- * compositor runs them at the display's refresh rate, even while the main thread is busy.
+ * Drives an element's vertical translate. Animations go through the Web Animations API so the
+ * compositor runs them at the display's refresh rate.
  */
 export class AnimatedTranslate {
   #el: HTMLElement | null = null;
   #value = 0;
   #animation: Animation | null = null;
-  #trajectory: Trajectory | null = null;
-  #direction: TranslateDirection;
+  #trajectory: Trajectory = [];
 
-  constructor(direction = TranslateDirection.DOWN) {
-    this.#direction = direction;
-  }
+  constructor(private readonly direction = TranslateDirection.DOWN) {}
 
   attach(el: HTMLElement | null) {
     this.stop();
@@ -34,13 +29,8 @@ export class AnimatedTranslate {
   }
 
   get value(): number {
-    if (!this.#animation || !this.#trajectory) return this.#value;
-    return valueAt(this.#trajectory, this.#elapsed());
-  }
-
-  get velocity(): number {
-    if (!this.#animation || !this.#trajectory) return 0;
-    return velocityAt(this.#trajectory, this.#elapsed());
+    if (!this.#animation) return this.#value;
+    return valueAt(this.#trajectory, Number(this.#animation.currentTime ?? 0));
   }
 
   set(value: number) {
@@ -51,57 +41,47 @@ export class AnimatedTranslate {
 
   /** Freezes a running animation where it is and returns that position. */
   stop(): number {
-    if (this.#animation) {
-      const current = this.value;
-      this.#value = current;
-      this.#write(current);
-      this.#animation.cancel();
-      this.#animation = null;
-      this.#trajectory = null;
-    }
+    if (this.#animation) this.#finish(this.value);
     return this.#value;
   }
 
   play(trajectory: Trajectory, onFinish?: () => void) {
     this.stop();
     const end = trajectory[trajectory.length - 1];
-    if (!this.#el || trajectory.length < 2 || end.t <= 0) {
+    if (!this.#el || end.t <= 0) {
       this.set(end.value);
       onFinish?.();
       return;
     }
 
-    const keyframes = trajectory.map((sample) => ({
-      transform: translateY(sample.value * this.#direction),
-      offset: sample.t / end.t,
+    const keyframes = trajectory.map(({ t, value }) => ({
+      transform: this.#transform(value),
+      offset: t / end.t,
     }));
-    const animation = this.#el.animate(keyframes, {
-      duration: end.t,
-      easing: 'linear',
-      fill: 'forwards',
-    });
+    const animation = this.#el.animate(keyframes, { duration: end.t, fill: 'forwards' });
     // Without this the compositor starts the clock a frame or two late, and every restart stalls.
     animation.startTime = document.timeline.currentTime;
-
     this.#animation = animation;
     this.#trajectory = trajectory;
-    this.#value = end.value;
-
     animation.onfinish = () => {
       if (this.#animation !== animation) return;
-      this.#write(end.value);
-      animation.cancel();
-      this.#animation = null;
-      this.#trajectory = null;
+      this.#finish(end.value);
       onFinish?.();
     };
   }
 
-  #elapsed(): number {
-    return Number(this.#animation?.currentTime ?? 0);
+  #finish(value: number) {
+    this.#value = value;
+    this.#write(value);
+    this.#animation?.cancel();
+    this.#animation = null;
+  }
+
+  #transform(value: number) {
+    return `translate3d(0, ${value * this.direction}px, 0)`;
   }
 
   #write(value: number) {
-    if (this.#el) this.#el.style.transform = translateY(value * this.#direction);
+    if (this.#el) this.#el.style.transform = this.#transform(value);
   }
 }
