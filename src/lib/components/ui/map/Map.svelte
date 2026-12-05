@@ -1,11 +1,24 @@
+<script module lang="ts">
+  import MapLibreGL from 'maplibre-gl';
+  import { PMTiles, Protocol } from 'pmtiles';
+  import { BufferSource } from './buffer-source';
+  import { BASEMAP_URL } from './map-style';
+
+  // Module scope starts the download when the app loads instead of when the map mounts.
+  const basemap = new PMTiles(new BufferSource(BASEMAP_URL));
+  const protocol = new Protocol({ errorOnMissingTile: true });
+  protocol.add(basemap);
+  MapLibreGL.addProtocol('pmtiles', protocol.tile);
+</script>
+
 <script lang="ts">
   import { themeManager, type Theme } from '$lib/managers/theme.manager.svelte';
-  import MapLibreGL from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
-  import { PMTiles, Protocol } from 'pmtiles';
   import { onDestroy, onMount, setContext } from 'svelte';
   import Spinner from '../spinner/spinner.svelte';
-  import { PMTILES_URL, resolveMapStyle } from './map-style';
+  import { resolveMapStyle } from './map-style';
+  import darkStyle from './styles/dark.json';
+  import lightStyle from './styles/light.json';
 
   type MapStyleOption = string | MapLibreGL.StyleSpecification;
 
@@ -28,9 +41,14 @@
   }
 
   const defaultStyles = {
-    dark: '/map/dark.json',
-    light: '/map/light.json',
+    dark: darkStyle as MapLibreGL.StyleSpecification,
+    light: lightStyle as MapLibreGL.StyleSpecification,
   };
+
+  const INITIAL_CENTER: [number, number] = [-96.3696, 30.5953];
+  const INITIAL_ZOOM = 13;
+  // Lets the map zoom in past the deepest tiles in the archive.
+  const OVERZOOM_LEVELS = 2;
 
   let {
     children,
@@ -58,7 +76,7 @@
 
   const isReady = $derived(isMounted && isLoaded);
 
-  const transformStyle = resolveMapStyle(window.location.href, PMTILES_URL);
+  const transformStyle = resolveMapStyle(window.location.href);
 
   export type MapContext = {
     getMap: () => MapLibreGL.Map | null;
@@ -79,20 +97,8 @@
     getStyle: () => loadedStyle,
   });
 
-  onMount(async () => {
+  onMount(() => {
     isMounted = true;
-
-    const protocol = new Protocol({ errorOnMissingTile: true });
-    MapLibreGL.addProtocol('pmtiles', protocol.tile);
-
-    const p = new PMTiles(PMTILES_URL);
-
-    // The JS code and the map renderer share this one instance.
-    protocol.add(p);
-
-    const h = await p.getHeader();
-
-    bounds = new MapLibreGL.LngLatBounds([h.minLon, h.minLat], [h.maxLon, h.maxLat]);
 
     requestedStyle = currentStyle;
 
@@ -101,11 +107,9 @@
       renderWorldCopies: false,
       // TODO move attribution elsewhere
       attributionControl: false,
-      maxBounds: bounds,
-      center: [h.centerLon, h.centerLat],
-      zoom: h.maxZoom - 2,
-      maxZoom: h.maxZoom + 2,
-      minZoom: h.minZoom,
+      center: INITIAL_CENTER,
+      zoom: INITIAL_ZOOM,
+      fadeDuration: 0,
       // Rendering at full device resolution is too slow.
       pixelRatio: Math.min(window.devicePixelRatio, 1.5),
       ...options,
@@ -117,11 +121,6 @@
       }
     });
 
-    mapInstance.on('load', () => {
-      isLoaded = true;
-      onload?.(mapInstance);
-    });
-
     mapInstance.on('style.load', () => {
       if (projection) {
         mapInstance.setProjection(projection);
@@ -129,8 +128,22 @@
       loadedStyle = requestedStyle;
     });
 
+    // 'load' waits for every visible tile, so overlays would appear after the whole basemap.
+    mapInstance.once('style.load', () => {
+      isLoaded = true;
+      onload?.(mapInstance);
+    });
+
     mapInstance.setStyle(requestedStyle, { transformStyle });
     map = mapInstance;
+
+    basemap.getHeader().then((h) => {
+      if (map !== mapInstance) return;
+
+      bounds = new MapLibreGL.LngLatBounds([h.minLon, h.minLat], [h.maxLon, h.maxLat]);
+      mapInstance.setMaxBounds(bounds);
+      mapInstance.setMaxZoom(h.maxZoom + OVERZOOM_LEVELS);
+    });
   });
 
   $effect(() => {
