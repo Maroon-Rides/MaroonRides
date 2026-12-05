@@ -71,6 +71,7 @@
     "pmtiles": "^4.4.0",
     "runed": "^0.37.1",
     "semver": "^7.8.5",
+    "wheel-gestures": "^2.3.0",
     "zod": "^4.3.6"
   }
 }

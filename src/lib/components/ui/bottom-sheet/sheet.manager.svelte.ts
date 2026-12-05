@@ -1,4 +1,5 @@
 import { clamp } from 'lodash-es';
+import { WheelGestures, type WheelEventState } from 'wheel-gestures';
 import { AnimatedTranslate, TranslateDirection } from './animated-translate';
 import {
   decayTrajectory,
@@ -47,13 +48,9 @@ const MOUSE_SLOP_PX = 3;
 const HOME_GESTURE_ZONE_PX = 24;
 const AT_REST_TOLERANCE_PX = 0.5;
 const DISCRETE_WHEEL_DELTA_PX = 50;
-const WHEEL_IDLE_MS = 150;
 const WHEEL_STEP_THRESHOLD_PX = 12;
-const WHEEL_INTENT_RISE_PX = 4;
-const WHEEL_MOMENTUM_LOCK_MS = 400;
 /** Scrolling can't collapse the sheet below its second-largest snap point. */
 const WHEEL_LOWEST_SNAP_FROM_TOP = 1;
-const LINE_HEIGHT_PX = 16;
 /** Just under the layout's page layer (z-10), so the incoming sheet covers the outgoing one. */
 const GHOST_Z_INDEX = '9';
 
@@ -83,12 +80,12 @@ export class SheetManager {
   #wheelMode = WheelMode.NONE;
   #wheelSheetDelta = 0;
   #lastWheelDelta = 0;
-  #wheelLockedAt = 0;
-  #wheelIdleTimer: ReturnType<typeof setTimeout> | undefined;
+  #wheelGestures = WheelGestures({ preventWheelAction: false, reverseSign: false });
 
   constructor(options: () => SheetOptions) {
     this.#options = options;
     this.snapIndex = options().initialSnapIndex;
+    this.#wheelGestures.on('wheel', this.#onWheelGesture);
   }
 
   get #snapPoints() {
@@ -124,7 +121,6 @@ export class SheetManager {
   }
 
   detach() {
-    clearTimeout(this.#wheelIdleTimer);
     this.#sheet.attach(null);
     this.#scroll.attach(null);
     this.#els = null;
@@ -244,40 +240,33 @@ export class SheetManager {
   onWheel = (e: WheelEvent) => {
     if (e.ctrlKey || this.#mode !== GestureMode.IDLE) return;
     e.preventDefault();
+    this.#wheelGestures.feedWheel(e);
+  };
 
-    const delta = e.deltaY * [1, LINE_HEIGHT_PX, this.#contentHeight][e.deltaMode];
+  #onWheelGesture = (wheel: WheelEventState) => {
+    if (wheel.isEnding) return this.#resetWheel();
+    const delta = wheel.axisDelta[1];
     if (delta === 0) return;
-    if (this.#wheelMode === WheelMode.NONE || this.#isFreshWheelInput(delta, e.timeStamp)) {
+
+    const fresh = wheel.isStart || this.#isFreshWheelInput(delta, wheel.isMomentum);
+    if (this.#wheelMode === WheelMode.NONE || fresh) {
       this.#wheelMode = this.#startingWheelMode(delta);
       this.#wheelSheetDelta = 0;
-      this.#wheelLockedAt = e.timeStamp;
     }
     this.#lastWheelDelta = delta;
 
     if (this.#wheelMode === WheelMode.SCROLL) {
-      const before = this.#scroll.stop();
-      const after = clamp(before + delta, 0, this.#maxScroll(0));
-      if (after === 0 && before > 0) this.#wheelLockedAt = e.timeStamp;
-      this.#scroll.set(after);
+      this.#scroll.set(clamp(this.#scroll.stop() + delta, 0, this.#maxScroll(0)));
     } else if (this.#wheelMode === WheelMode.SHEET) {
-      this.#wheelSheet(delta, e.timeStamp);
+      this.#wheelSheet(delta);
     }
-
-    clearTimeout(this.#wheelIdleTimer);
-    this.#wheelIdleTimer = setTimeout(() => this.#resetWheel(), WHEEL_IDLE_MS);
   };
 
-  /**
-   * Momentum only ever shrinks; a notch, a reversal or a growing delta is the user scrolling.
-   * Right after the sheet steps or the list hits its top, a growing delta is still the same swipe.
-   */
-  #isFreshWheelInput(delta: number, time: number) {
-    const last = this.#lastWheelDelta;
-    const locked = time - this.#wheelLockedAt < WHEEL_MOMENTUM_LOCK_MS;
+  /** Mouse wheels send each notch as one big delta, often too close together to be separate swipes. */
+  #isFreshWheelInput(delta: number, isMomentum: boolean) {
     const fresh =
-      Math.abs(delta) >= DISCRETE_WHEEL_DELTA_PX ||
-      Math.sign(delta) !== Math.sign(last) ||
-      (!locked && Math.abs(delta) > Math.abs(last) + WHEEL_INTENT_RISE_PX);
+      (!isMomentum && Math.abs(delta) >= DISCRETE_WHEEL_DELTA_PX) ||
+      Math.sign(delta) !== Math.sign(this.#lastWheelDelta);
     const pullingPastListTop = this.#scroll.value <= AT_REST_TOLERANCE_PX && delta < 0;
     return (
       fresh &&
@@ -293,17 +282,15 @@ export class SheetManager {
     return expanded && scrollable && scrollsContent ? WheelMode.SCROLL : WheelMode.SHEET;
   }
 
-  #wheelSheet(delta: number, time: number) {
+  #wheelSheet(delta: number) {
     this.#wheelSheetDelta += delta;
     if (Math.abs(this.#wheelSheetDelta) < WHEEL_STEP_THRESHOLD_PX) return;
     const lowest = Math.min(this.snapIndex, this.#lastIndex - WHEEL_LOWEST_SNAP_FROM_TOP);
     this.snapTo(clamp(this.snapIndex + Math.sign(delta), Math.max(0, lowest), this.#lastIndex));
     this.#wheelMode = WheelMode.SPENT;
-    this.#wheelLockedAt = time;
   }
 
   #resetWheel() {
-    clearTimeout(this.#wheelIdleTimer);
     this.#wheelMode = WheelMode.NONE;
     this.#wheelSheetDelta = 0;
     this.#lastWheelDelta = 0;
