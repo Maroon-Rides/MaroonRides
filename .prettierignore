@@ -7,6 +7,7 @@ bun.lockb
 
 # Miscellaneous
 /static/
+/src/lib/components/ui/map/styles/
 
 # Build output
 /build/

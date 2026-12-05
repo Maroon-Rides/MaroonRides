@@ -4,9 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  '@capacitor/android': 5f151b861cf2cde88167eece495aecb0862a61bea5115b27870240ddf729efdb
-
 importers:
 
   .:
@@ -16,7 +13,7 @@ importers:
         version: 8.1.1(@capacitor/core@8.3.0)
       '@capacitor/android':
         specifier: 8.3.0
-        version: 8.3.0(patch_hash=5f151b861cf2cde88167eece495aecb0862a61bea5115b27870240ddf729efdb)(@capacitor/core@8.3.0)
+        version: 8.3.0(@capacitor/core@8.3.0)
       '@capacitor/app':
         specifier: ^8.1.1
         version: 8.1.1(@capacitor/core@8.3.0)
@@ -2556,7 +2553,7 @@ snapshots:
       '@capacitor/core': 8.3.0
       jeep-sqlite: 2.8.0
 
-  '@capacitor/android@8.3.0(patch_hash=5f151b861cf2cde88167eece495aecb0862a61bea5115b27870240ddf729efdb)(@capacitor/core@8.3.0)':
+  '@capacitor/android@8.3.0(@capacitor/core@8.3.0)':
     dependencies:
       '@capacitor/core': 8.3.0
 
