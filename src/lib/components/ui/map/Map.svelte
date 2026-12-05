@@ -9,6 +9,9 @@
 
   type MapStyleOption = string | MapLibreGL.StyleSpecification;
 
+  // Thrown by the pmtiles protocol for tiles outside the extract. MapLibre draws a lower zoom instead.
+  const MISSING_TILE_ERROR = 'Tile not found.';
+
   interface Props {
     children?: import('svelte').Snippet;
     styles?: {
@@ -79,7 +82,7 @@
   onMount(async () => {
     isMounted = true;
 
-    const protocol = new Protocol();
+    const protocol = new Protocol({ errorOnMissingTile: true });
     MapLibreGL.addProtocol('pmtiles', protocol.tile);
 
     const p = new PMTiles(PMTILES_URL);
@@ -106,6 +109,12 @@
       // Rendering at full device resolution is too slow.
       pixelRatio: Math.min(window.devicePixelRatio, 1.5),
       ...options,
+    });
+
+    mapInstance.on('error', ({ error }) => {
+      if (error.message !== MISSING_TILE_ERROR) {
+        console.error(error);
+      }
     });
 
     mapInstance.on('load', () => {

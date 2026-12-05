@@ -2,19 +2,40 @@
 set -euo pipefail
 
 BASEMAP="https://build.protomaps.com/20260112.pmtiles"
-BBOX="-96.604156,30.321781,-96.135035,30.868760"
+MAP_BBOX="-96.604156,30.321781,-96.135035,30.868760"
+
+# Higher zooms only cover a snapshot of the route bounds, padded by 4km, 2km, 1km and 500m.
+# The map falls back to the closest lower zoom outside them.
+TIERS=(
+  "9 11 $MAP_BBOX"
+  "12 12 -96.5159,30.5327,-96.2562,30.7109"
+  "13 13 -96.4950,30.5507,-96.2771,30.6929"
+  "14 14 -96.4846,30.5597,-96.2875,30.6839"
+  "15 15 -96.4794,30.5642,-96.2928,30.6795"
+)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT="$SCRIPT_DIR/../static/map/cstat.pmtiles"
 
-mkdir -p "$(dirname "$OUTPUT")"
+WORK_DIR="$(mktemp -d)"
+trap 'rm -rf "$WORK_DIR"' EXIT
 
-pmtiles extract \
-  "$BASEMAP" \
-  "$OUTPUT" \
-  --bbox="$BBOX" \
-  --minzoom=0 \
-  --maxzoom=15
+TIER_FILES=()
+for tier in "${TIERS[@]}"; do
+  read -r minzoom maxzoom bbox <<< "$tier"
+  tier_file="$WORK_DIR/z$minzoom-$maxzoom.pmtiles"
+  pmtiles extract \
+    "$BASEMAP" \
+    "$tier_file" \
+    --bbox="$bbox" \
+    --minzoom="$minzoom" \
+    --maxzoom="$maxzoom"
+  TIER_FILES+=("$tier_file")
+done
+
+mkdir -p "$(dirname "$OUTPUT")"
+rm -f "$OUTPUT"
+pmtiles merge "${TIER_FILES[@]}" "$OUTPUT"
 
 ASSETS_BASE="https://protomaps.github.io/basemaps-assets"
 MAP_DIR="$SCRIPT_DIR/../static/map"
