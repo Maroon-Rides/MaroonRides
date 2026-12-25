@@ -65,7 +65,6 @@
   let mapContainer: HTMLDivElement;
   let map: MapLibreGL.Map | null = $state(null);
   let bounds: MapLibreGL.LngLatBounds | null = $state(null);
-  let isMounted = $state(false);
   let isLoaded = $state(false);
   let loadedStyle: MapStyleOption | null = $state(null);
   let requestedStyle: MapStyleOption | null = null;
@@ -76,8 +75,6 @@
   });
 
   const currentStyle = $derived(themeManager.theme === 'light' ? mapStyles.light : mapStyles.dark);
-
-  const isReady = $derived(isMounted && isLoaded);
 
   const transformStyle = resolveMapStyle(window.location.href);
 
@@ -96,13 +93,11 @@
   setContext<MapContext>('map', {
     getMap: () => map,
     getBounds: () => bounds,
-    isLoaded: () => isReady,
+    isLoaded: () => isLoaded,
     getStyle: () => loadedStyle,
   });
 
   onMount(() => {
-    isMounted = true;
-
     requestedStyle = currentStyle;
 
     const mapInstance = new MapLibreGL.Map({
@@ -200,7 +195,7 @@
 </script>
 
 <div bind:this={mapContainer} class="relative h-full w-full">
-  {#if !isReady}
+  {#if !isLoaded}
     <div class="absolute inset-0 flex items-center justify-center">
       <Spinner class="size-8" />
     </div>

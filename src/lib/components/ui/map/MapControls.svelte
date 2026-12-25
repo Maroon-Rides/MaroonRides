@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mapManager } from '$lib/managers/map.manager.svelte';
+  import { LocateState, mapManager } from '$lib/managers/map.manager.svelte';
   import { cn } from '$lib/utils.js';
   import { Geolocation } from '@capacitor/geolocation';
   import { Locate, LocateFixed } from '@lucide/svelte';
@@ -21,7 +21,6 @@
 
   const mapCtx = getContext<MapContext>('map');
 
-  let waitingForLocation = $state(false);
   const loaded = $derived(mapCtx.isLoaded());
 
   const positionClasses = {
@@ -33,9 +32,9 @@
 
   async function handleLocate() {
     const map = mapCtx.getMap();
-    if (!map) return;
+    if (!map || mapManager.locate === LocateState.LOCATING) return;
 
-    waitingForLocation = true;
+    mapManager.locate = LocateState.LOCATING;
 
     try {
       const location = await Geolocation.getCurrentPosition();
@@ -46,7 +45,7 @@
 
       const bounds = mapCtx.getBounds();
       if (bounds && !bounds.contains([coords.longitude, coords.latitude])) {
-        mapManager.isCentered = false;
+        mapManager.locate = LocateState.IDLE;
         alert('Your location is outside of College Station and cannot be shown on the map.');
         return;
       }
@@ -57,14 +56,12 @@
         duration: 750,
         bearing: 0,
       });
-      mapManager.isCentered = true;
+      mapManager.locate = LocateState.CENTERED;
 
       onlocate?.(coords);
     } catch (error) {
+      mapManager.locate = LocateState.IDLE;
       console.error('Error requesting location permissions:', error);
-      return;
-    } finally {
-      waitingForLocation = false;
     }
   }
 </script>
@@ -79,9 +76,9 @@
       aria-label="Locate"
       class="dark:bg-card"
     >
-      {#if waitingForLocation}
+      {#if mapManager.locate === LocateState.LOCATING}
         <Spinner class="size-6" />
-      {:else if mapManager.isCentered}
+      {:else if mapManager.locate === LocateState.CENTERED}
         <LocateFixed class="size-6 stroke-muted-foreground" />
       {:else}
         <Locate class="size-6 stroke-muted-foreground" />

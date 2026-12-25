@@ -3,12 +3,19 @@ import { findBoundingBox } from '$lib/utils/geo';
 import { SIDE_SHEET_OCCUPIED_PX, sideSheetLayout } from '$lib/utils/layout';
 import MapLibreGL, { type VectorSourceSpecification } from 'maplibre-gl';
 
+export enum LocateState {
+  IDLE = 'idle',
+  LOCATING = 'locating',
+  CENTERED = 'centered',
+}
+
 export type MapSelection = { type: 'bus'; id: string } | { type: 'stop'; id: string } | null;
 
 class MapManager {
   map: MapLibreGL.Map | null = $state(null);
 
-  isCentered: boolean = $state(false);
+  /** Whether the camera is on the rider, or on its way to find them. */
+  locate: LocateState = $state(LocateState.IDLE);
 
   /** The direction the rider last chose, on any route. Read it with `directionOn`. */
   selectedDirectionId: string = $state('');
@@ -21,7 +28,14 @@ class MapManager {
   mapWidth: number = $state(0);
   mapHeight: number = $state(0);
 
-  #uncenter = () => (this.isCentered = false);
+  #uncenter = () => {
+    if (this.locate === LocateState.CENTERED) this.locate = LocateState.IDLE;
+  };
+
+  // Centering the map can turn it too, and only moves by the rider have an original event.
+  #uncenterOnGesture = ({ originalEvent }: MapLibreGL.MapLibreEvent<unknown>) => {
+    if (originalEvent) this.#uncenter();
+  };
 
   // getStyle() returns undefined while a style is loading, so keep listening until it resolves
   #readAttribution = () => {
@@ -35,8 +49,8 @@ class MapManager {
   registerMap(map: MapLibreGL.Map) {
     this.map = map;
 
-    map.on('rotate', this.#uncenter);
-    map.on('pitch', this.#uncenter);
+    map.on('rotate', this.#uncenterOnGesture);
+    map.on('pitch', this.#uncenterOnGesture);
     map.on('dragstart', this.#uncenter);
     map.on('styledata', this.#readAttribution);
 
@@ -44,8 +58,8 @@ class MapManager {
   }
 
   unregisterMap() {
-    this.map?.off('rotate', this.#uncenter);
-    this.map?.off('pitch', this.#uncenter);
+    this.map?.off('rotate', this.#uncenterOnGesture);
+    this.map?.off('pitch', this.#uncenterOnGesture);
     this.map?.off('dragstart', this.#uncenter);
     this.map?.off('styledata', this.#readAttribution);
 
@@ -61,7 +75,7 @@ class MapManager {
   zoomToStop(stop: Stop) {
     if (!this.map) return;
 
-    this.isCentered = false;
+    this.#uncenter();
     this.selected = { type: 'stop', id: stop.id };
 
     this.map.flyTo({
@@ -96,7 +110,7 @@ class MapManager {
     const [min, max] = findBoundingBox(points);
     if (!min || !max) return;
 
-    this.isCentered = false;
+    this.#uncenter();
 
     this.map?.fitBounds(
       [
