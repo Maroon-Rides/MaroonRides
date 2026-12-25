@@ -15,12 +15,7 @@
   import LocationInput from './LocationInput.svelte';
   import SelectionRow from './SelectionRow.svelte';
 
-  planManager.attachQueries();
-
-  async function onClose() {
-    await goto('/');
-    planManager.reset();
-  }
+  const view = $derived(planManager.view);
 
   function onSwap() {
     planManager.swapLocations();
@@ -39,7 +34,7 @@
     {#snippet header()}
       <BottomSheet.Header title="Plan a Route">
         {#snippet actions()}
-          <BottomSheet.CloseButton onclick={onClose} />
+          <BottomSheet.CloseButton onclick={() => goto('/')} />
         {/snippet}
         <div class="flex pt-1 pb-2">
           <div class="flex flex-1 flex-col gap-1">
@@ -48,7 +43,7 @@
               bind:value={planManager.start.searchTerm}
               location={planManager.start.location?.type}
               component={Circle}
-              oninput={() => planManager.start.clear()}
+              oninput={() => planManager.edit('start')}
               onfocus={() => planManager.focus('start')}
             />
             <!-- dots -->
@@ -62,7 +57,7 @@
               bind:value={planManager.end.searchTerm}
               location={planManager.end.location?.type}
               component={MapPin}
-              oninput={() => planManager.end.clear()}
+              oninput={() => planManager.edit('end')}
               onfocus={() => planManager.focus('end')}
             />
           </div>
@@ -86,63 +81,61 @@
     {/snippet}
 
     {#snippet children()}
-      {#if planManager.error}
+      {#if view.kind === 'message'}
         <Empty.Root>
           <Empty.Header>
             <Empty.Media variant="icon">
               <CircleAlert />
             </Empty.Media>
-            <Empty.Title class="-mt-2 text-muted-foreground">{planManager.error}</Empty.Title>
+            <Empty.Title class="-mt-2 text-muted-foreground">{view.text}</Empty.Title>
           </Empty.Header>
         </Empty.Root>
-      {:else if planManager.loading}
+      {:else if view.kind === 'loading'}
         <Empty.Root>
           <Empty.Media>
             <Spinner class="size-6" />
           </Empty.Media>
         </Empty.Root>
-      {:else}
+      {:else if view.kind === 'my-location'}
         <Item.Group class="gap-0">
-          {#if planManager.activeInput}
-            <!-- show suggestions -->
-            {#if planManager.showMyLocation}
-              <SelectionRow
-                icon={PlanOption.MY_LOCATION}
-                title="My Location"
-                onclick={() => planManager.selectSuggestion({ ...MyLocation })}
-              />
-            {:else if planManager.suggestions.length}
-              {#each planManager.suggestions as suggestion, i}
-                {#if i > 0}
-                  <Item.Separator class="my-0" />
-                {/if}
-                <SelectionRow
-                  icon={PlanOption.BUS}
-                  title={suggestion.name}
-                  subtitle={suggestion.description}
-                  sideArrow={false}
-                  onclick={() => planManager.selectSuggestion(suggestion)}
-                />
-              {/each}
+          <SelectionRow
+            icon={PlanOption.MY_LOCATION}
+            title="My Location"
+            onclick={() => planManager.selectSuggestion({ ...MyLocation })}
+          />
+        </Item.Group>
+      {:else if view.kind === 'suggestions'}
+        <Item.Group class="gap-0">
+          {#each view.places as place, i}
+            {#if i > 0}
+              <Item.Separator class="my-0" />
             {/if}
-          {:else}
-            <!-- show plans -->
-            {#each planManager.plans as plan, i}
-              {#if i > 0}
-                <Item.Separator class="my-0" />
-              {/if}
-              <SelectionRow
-                icon={hasBusLeg(plan) ? PlanOption.BUS : PlanOption.WALKING}
-                title={formatTripDuration(plan)}
-                subtitle={arrivalLabel(plan)}
-                sideArrow={true}
-                onclick={() => {
-                  planManager.selectedPlan = plan;
-                  goto('/plan/selection');
-                }}
-              />
-            {/each}
-          {/if}
+            <SelectionRow
+              icon={PlanOption.BUS}
+              title={place.name}
+              subtitle={place.description}
+              sideArrow={false}
+              onclick={() => planManager.selectSuggestion(place)}
+            />
+          {/each}
+        </Item.Group>
+      {:else if view.kind === 'trips'}
+        <Item.Group class="gap-0">
+          {#each view.trips as trip, i}
+            {#if i > 0}
+              <Item.Separator class="my-0" />
+            {/if}
+            <SelectionRow
+              icon={hasBusLeg(trip) ? PlanOption.BUS : PlanOption.WALKING}
+              title={formatTripDuration(trip)}
+              subtitle={arrivalLabel(trip)}
+              sideArrow={true}
+              onclick={() => {
+                planManager.selectedPlan = trip;
+                goto('/plan/selection');
+              }}
+            />
+          {/each}
         </Item.Group>
       {/if}
     {/snippet}
