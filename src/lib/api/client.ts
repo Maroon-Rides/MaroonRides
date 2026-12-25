@@ -9,7 +9,6 @@ const PRODUCTION_API_URL = 'https://api.maroonrides.app';
 const LINE_SEPARATOR = '\n';
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? PRODUCTION_API_URL;
-export const WEBSOCKET_URL = `${API_URL.replace(/^http/, 'ws')}/api/ws`;
 
 type Schemas = components['schemas'];
 export type SyncRequest = Schemas['SyncRequest'];

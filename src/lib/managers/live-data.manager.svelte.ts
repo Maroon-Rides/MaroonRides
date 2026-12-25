@@ -1,14 +1,7 @@
-import { WEBSOCKET_URL } from '$lib/api/client';
-import {
-  WebsocketMessageType,
-  type WebsocketDeparture,
-  type WebsocketServerMessage,
-  type WebsocketVehicle,
-} from '$lib/api/websocket';
+import { createLiveSocket, type LiveDeparture, type LiveVehicle } from '$lib/api/live';
 import { toTimeEstimate, upcomingEstimates } from '$lib/data/stop_estimates';
 import type { TimeEstimate } from '$lib/data/types';
-import { ConnectionState, LiveSocket } from '$lib/sync/live-socket';
-import { OfflineTracker } from '$lib/sync/offline-tracker.svelte';
+import { ConnectionState, OfflineTracker } from '$lib/sync/offline-tracker.svelte';
 import { appLogger } from '$lib/utils/logger';
 import { App } from '@capacitor/app';
 import { DateTime } from 'luxon';
@@ -17,12 +10,13 @@ function slotKey(stopId: string, scheduledAt: DateTime) {
   return `${stopId}|${scheduledAt.toMillis()}`;
 }
 
-/** Holds the subscribed route's vehicles and departures, straight from the websocket. */
-class LiveDataManager {
-  vehicles = $state.raw<WebsocketVehicle[]>([]);
+/** Holds the subscribed route's vehicles and departures, straight from the live socket. */
+export class LiveDataManager {
+  vehicles = $state.raw<LiveVehicle[]>([]);
 
   #connection = ConnectionState.IDLE;
-  #departures = $state.raw<WebsocketDeparture[] | null>(null);
+  #dropped = false;
+  #departures = $state.raw<LiveDeparture[] | null>(null);
 
   /** Whether the subscribed route's departures have arrived over a connected socket. */
   readonly isLive = $derived(this.#departures !== null);
@@ -34,15 +28,9 @@ class LiveDataManager {
   );
 
   #routeId: string | null = null;
-  #onReconnected = () => {};
 
   readonly #offline = new OfflineTracker();
-
-  readonly #socket = new LiveSocket(WEBSOCKET_URL, {
-    onStateChange: (state) => this.#onConnectionChange(state),
-    onMessage: (message) => this.#onMessage(message),
-    onRecovered: () => this.#onReconnected(),
-  });
+  readonly #socket = createLiveSocket();
 
   /** Whether the live socket has been unreachable for long enough to tell the rider. */
   get isOffline() {
@@ -52,10 +40,34 @@ class LiveDataManager {
   /** Opens the socket and keeps it open while the app is in the foreground. */
   connect(onReconnected: () => void) {
     if (this.#connection !== ConnectionState.IDLE) return;
-    this.#onReconnected = onReconnected;
-    App.addListener('pause', () => this.#socket.disconnect());
-    App.addListener('resume', () => this.#socket.connect());
-    window.addEventListener('offline', () => this.#socket.ping());
+
+    this.#socket.on('connect', () => {
+      this.#setConnection(ConnectionState.CONNECTED);
+      this.#selectRoute();
+      if (this.#dropped) onReconnected();
+      this.#dropped = false;
+    });
+    this.#socket.on('disconnect', (reason) => {
+      appLogger.i(`Live socket disconnected: ${reason}`);
+      // The client also reports an attempt that fails after the transport opened.
+      if (this.#connection !== ConnectionState.CONNECTED) return;
+      this.#dropped = true;
+      this.#setConnection(ConnectionState.RECONNECTING);
+    });
+    this.#socket.on('connect_error', (error) =>
+      appLogger.w(`Live socket cannot connect: ${error.message}`),
+    );
+    this.#socket.on('RouteVehiclesV1', ({ routeId, vehicles }) => {
+      if (routeId === this.#routeId) this.vehicles = vehicles;
+    });
+    this.#socket.on('RouteDeparturesV1', ({ routeId, departures }) => {
+      if (routeId === this.#routeId) this.#departures = departures;
+    });
+
+    App.addListener('pause', () => this.#pause());
+    App.addListener('resume', () => this.#resume());
+
+    this.#setConnection(ConnectionState.CONNECTING);
     this.#socket.connect();
   }
 
@@ -63,7 +75,7 @@ class LiveDataManager {
     if (routeId === this.#routeId) return;
     this.#routeId = routeId;
     this.#clear();
-    this.#socket.subscribe(routeId);
+    this.#selectRoute();
   }
 
   /** Upcoming departures at a stop, soonest first. */
@@ -80,7 +92,27 @@ class LiveDataManager {
     return this.#departuresBySlot.get(slotKey(stopId, scheduledAt));
   }
 
-  #onConnectionChange(state: ConnectionState) {
+  #pause() {
+    this.#dropped = false;
+    this.#setConnection(ConnectionState.PAUSED);
+    this.#socket.disconnect();
+  }
+
+  #resume() {
+    if (this.#connection !== ConnectionState.PAUSED) return;
+    this.#setConnection(ConnectionState.RECONNECTING);
+    this.#socket.connect();
+  }
+
+  #selectRoute() {
+    // The client keeps an event that it cannot send, and `connect` selects the route in any case.
+    if (!this.#socket.connected) return;
+    this.#socket.emit('selectRoute', { routeId: this.#routeId }, (problem) => {
+      if (problem) appLogger.e(`Route selection failed: ${problem.detail}`);
+    });
+  }
+
+  #setConnection(state: ConnectionState) {
     this.#connection = state;
     this.#offline.update(state);
 
@@ -90,20 +122,6 @@ class LiveDataManager {
   #clear() {
     this.vehicles = [];
     this.#departures = null;
-  }
-
-  #onMessage(message: WebsocketServerMessage) {
-    switch (message.type) {
-      case WebsocketMessageType.VEHICLES:
-        if (message.routeId === this.#routeId) this.vehicles = message.vehicles ?? [];
-        break;
-      case WebsocketMessageType.DEPARTURES:
-        if (message.routeId === this.#routeId) this.#departures = message.departures ?? [];
-        break;
-      case WebsocketMessageType.ERROR:
-        appLogger.e(`Live socket error: ${message.message}`);
-        break;
-    }
   }
 }
 

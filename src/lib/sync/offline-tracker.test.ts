@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConnectionState } from './live-socket';
 import {
+  ConnectionState,
   FIRST_CONNECT_GRACE_MS,
   OfflineTracker,
   RECONNECT_GRACE_MS,

@@ -13,20 +13,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /**
-     * Report client events
-     * @description #### Controller:
-     *
-     *     `github.com/MaroonRides/api/apps/gateway/controllers.(*ReportController).report`
-     *
-     *     #### Middlewares:
-     *
-     *     - `github.com/MaroonRides/api/apps/gateway/controllers.limitBody`
-     *
-     *     ---
-     *
-     *     Records each event. An event with an unknown type or a bad payload is dropped without failing the rest.
-     */
+    /** Record client events. An event with an unknown type or a bad payload is dropped without failing the rest */
     post: operations['report'];
     delete?: never;
     options?: never;
@@ -43,20 +30,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /**
-     * Stream sync changes
-     * @description #### Controller:
-     *
-     *     `github.com/MaroonRides/api/apps/gateway/controllers.(*SyncController).stream`
-     *
-     *     #### Middlewares:
-     *
-     *     - `github.com/MaroonRides/api/apps/gateway/controllers.gzipped`
-     *
-     *     ---
-     *
-     *     Streams every change after the given acks as JSON lines. Each line is one SyncStreamLine.
-     */
+    /** Stream every change after the given acks as JSON lines. Each line is one SyncStreamLine */
     post: operations['syncStream'];
     delete?: never;
     options?: never;
@@ -73,14 +47,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /**
-     * Plan a trip between two coordinates
-     * @description #### Controller:
-     *
-     *     `github.com/MaroonRides/api/apps/gateway/controllers.(*TripPlanController).plan`
-     *
-     *     ---
-     */
+    /** Plan a trip between two coordinates */
     post: operations['planTrip'];
     delete?: never;
     options?: never;
@@ -95,14 +62,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /**
-     * Get the minimum supported version that the server supports communicating with
-     * @description #### Controller:
-     *
-     *     `github.com/MaroonRides/api/apps/gateway/controllers.(*VersionController).supportedVersion`
-     *
-     *     ---
-     */
+    /** Get the minimum supported version that the server supports communicating with */
     get: operations['getSupportedVersion'];
     put?: never;
     post?: never;
@@ -116,7 +76,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    AlertDeleteV1Line: {
+    AlertDeleteV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncAlertDeleteV1'];
       /**
@@ -125,7 +85,7 @@ export interface components {
        */
       type: 'AlertDeleteV1';
     };
-    AlertDirectionDeleteV1Line: {
+    AlertDirectionDeleteV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncAlertDirectionDeleteV1'];
       /**
@@ -134,7 +94,7 @@ export interface components {
        */
       type: 'AlertDirectionDeleteV1';
     };
-    AlertDirectionV1Line: {
+    AlertDirectionV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncAlertDirectionV1'];
       /**
@@ -143,7 +103,7 @@ export interface components {
        */
       type: 'AlertDirectionV1';
     };
-    AlertV1Line: {
+    AlertV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncAlertV1'];
       /**
@@ -152,7 +112,7 @@ export interface components {
        */
       type: 'AlertV1';
     };
-    DirectionDeleteV1Line: {
+    DirectionDeleteV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncDirectionDeleteV1'];
       /**
@@ -161,7 +121,7 @@ export interface components {
        */
       type: 'DirectionDeleteV1';
     };
-    DirectionV1Line: {
+    DirectionV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncDirectionV1'];
       /**
@@ -170,47 +130,66 @@ export interface components {
        */
       type: 'DirectionV1';
     };
-    ErrorItem: {
-      /** @description Additional information about the error */
-      more?: {
-        [key: string]: unknown;
-      } | null;
-      /** @description For example, name of the parameter that caused the error */
-      name: string;
-      /** @description Human readable error message */
-      reason: string;
+    Field: {
+      /** @description Name of the JSON field or parameter, such as members[0].userId */
+      field: string;
+      message: string;
     };
-    /** @description HTTPError schema */
-    HTTPError: {
-      /** @description Human readable error message */
+    LiveDeparture: {
+      /** Format: date-time */
+      estimatedAt: string | null;
+      id: string;
+      isCancelled: boolean;
+      /** Format: date-time */
+      scheduledAt: string;
+      stopId: string;
+    };
+    LiveEvents: {
+      RouteDeparturesV1: components['schemas']['RouteDeparturesV1'];
+      RouteVehiclesV1: components['schemas']['RouteVehiclesV1'];
+    };
+    LiveVehicle: {
+      amenities: string[];
+      /** Format: int64 */
+      capacity: number;
+      directionId: string;
+      /** Format: double */
+      heading: number;
+      id: string;
+      /** Format: double */
+      lat: number;
+      /** Format: double */
+      lon: number;
+      name: string;
+      /** Format: int64 */
+      passengers: number;
+      /** Format: date-time */
+      seenAt: string;
+      /** Format: double */
+      speed: number;
+    };
+    Problem: {
+      /** @description Stable text for programs */
+      code: string;
+      /** @description Text for a person */
       detail?: string;
-      errors?: components['schemas']['ErrorItem'][] | null;
-      instance?: string;
-      /**
-       * @description HTTP status code
-       * @example 403
-       */
-      status?: number;
-      /** @description Short title of the error */
-      title?: string;
-      /** @description URL of the error type. Can be used to lookup the error in a documentation */
-      type?: string;
+      /** @description Wrong fields of the input */
+      errors?: components['schemas']['Field'][];
+      requestId: string;
+      /** Format: int64 */
+      status: number;
+      title: string;
     };
     ReportEvent:
-      | components['schemas']['SyncFailedHTTPStatusV1Event']
-      | components['schemas']['SyncFailedInvalidLineV1Event']
-      | components['schemas']['SyncFailedApplyV1Event'];
-    /**
-     * ReportEventType
-     * @description ReportEventType schema
-     * @enum {string}
-     */
+      | components['schemas']['SyncFailedApplyV1ReportEvent']
+      | components['schemas']['SyncFailedHTTPStatusV1ReportEvent']
+      | components['schemas']['SyncFailedInvalidLineV1ReportEvent'];
+    /** @enum {string} */
     ReportEventType: 'SyncFailedHTTPStatusV1' | 'SyncFailedInvalidLineV1' | 'SyncFailedApplyV1';
-    /** @description ReportRequest schema */
     ReportRequest: {
       events: components['schemas']['ReportEvent'][] | null;
     };
-    RouteDeleteV1Line: {
+    RouteDeleteV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncRouteDeleteV1'];
       /**
@@ -219,7 +198,7 @@ export interface components {
        */
       type: 'RouteDeleteV1';
     };
-    RouteDeleteV2Line: {
+    RouteDeleteV2SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncRouteDeleteV1'];
       /**
@@ -228,7 +207,11 @@ export interface components {
        */
       type: 'RouteDeleteV2';
     };
-    RouteV1Line: {
+    RouteDeparturesV1: {
+      departures: components['schemas']['LiveDeparture'][];
+      routeId: string;
+    };
+    RouteV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncRouteV1'];
       /**
@@ -237,7 +220,7 @@ export interface components {
        */
       type: 'RouteV1';
     };
-    RouteV2Line: {
+    RouteV2SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncRouteV2'];
       /**
@@ -246,7 +229,11 @@ export interface components {
        */
       type: 'RouteV2';
     };
-    StopDeleteV1Line: {
+    RouteVehiclesV1: {
+      routeId: string;
+      vehicles: components['schemas']['LiveVehicle'][];
+    };
+    StopDeleteV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncStopDeleteV1'];
       /**
@@ -255,7 +242,7 @@ export interface components {
        */
       type: 'StopDeleteV1';
     };
-    StopV1Line: {
+    StopV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncStopV1'];
       /**
@@ -264,74 +251,53 @@ export interface components {
        */
       type: 'StopV1';
     };
-    /** @description SupportedVersionResponse schema */
     SupportedVersionResponse: {
       version: string;
     };
-    /** @description SyncAlertDeleteV1 schema */
     SyncAlertDeleteV1: {
-      /** Format: uuid */
       alertId: string;
     };
-    /** @description SyncAlertDirectionDeleteV1 schema */
     SyncAlertDirectionDeleteV1: {
-      /** Format: uuid */
       alertDirectionId: string;
     };
-    /** @description SyncAlertDirectionV1 schema */
     SyncAlertDirectionV1: {
-      /** Format: uuid */
       alertId: string;
-      /** Format: uuid */
       directionId: string;
-      /** Format: uuid */
       id: string;
     };
-    /** @description SyncAlertV1 schema */
     SyncAlertV1: {
       dailyEndTime: string;
       dailyStartTime: string;
       description: string;
       /** Format: date-time */
       endsAt: string | null;
-      /** Format: uuid */
       id: string;
       /** Format: date-time */
       startsAt: string;
       timeRangeText: string;
       title: string;
     };
-    /** @description SyncCompleteV1 schema */
-    SyncCompleteV1: unknown;
-    SyncCompleteV1Line: {
+    SyncCompleteV1SyncStreamLine: {
       ack: string;
-      data: components['schemas']['SyncCompleteV1'];
+      data: unknown;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       type: 'SyncCompleteV1';
     };
-    /** @description SyncDirectionDeleteV1 schema */
     SyncDirectionDeleteV1: {
-      /** Format: uuid */
       directionId: string;
     };
-    /** @description SyncDirectionV1 schema */
     SyncDirectionV1: {
       destination: string;
-      /** Format: uuid */
       id: string;
       path: string;
-      /** Format: uuid */
       routeId: string;
+      /** Format: int64 */
       sequence: number;
     };
-    /**
-     * SyncEntityType
-     * @description SyncEntityType schema
-     * @enum {string}
-     */
+    /** @enum {string} */
     SyncEntityType:
       | 'RouteV1'
       | 'RouteV2'
@@ -349,13 +315,12 @@ export interface components {
       | 'TimetableDeleteV1'
       | 'SyncResetV1'
       | 'SyncCompleteV1';
-    /** @description SyncFailedApplyV1 schema */
     SyncFailedApplyV1: {
-      acks: string[] | null;
+      acks: string[];
       message?: string;
       protocol: components['schemas']['SyncProtocolVersion'];
     };
-    SyncFailedApplyV1Event: {
+    SyncFailedApplyV1ReportEvent: {
       payload: components['schemas']['SyncFailedApplyV1'];
       /**
        * @description discriminator enum property added by openapi-typescript
@@ -363,14 +328,14 @@ export interface components {
        */
       type: 'SyncFailedApplyV1';
     };
-    /** @description SyncFailedHTTPStatusV1 schema */
     SyncFailedHTTPStatusV1: {
-      acks: string[] | null;
+      acks: string[];
       message?: string;
       protocol: components['schemas']['SyncProtocolVersion'];
+      /** Format: int64 */
       status: number;
     };
-    SyncFailedHTTPStatusV1Event: {
+    SyncFailedHTTPStatusV1ReportEvent: {
       payload: components['schemas']['SyncFailedHTTPStatusV1'];
       /**
        * @description discriminator enum property added by openapi-typescript
@@ -378,13 +343,12 @@ export interface components {
        */
       type: 'SyncFailedHTTPStatusV1';
     };
-    /** @description SyncFailedInvalidLineV1 schema */
     SyncFailedInvalidLineV1: {
-      acks: string[] | null;
+      acks: string[];
       message?: string;
       protocol: components['schemas']['SyncProtocolVersion'];
     };
-    SyncFailedInvalidLineV1Event: {
+    SyncFailedInvalidLineV1ReportEvent: {
       payload: components['schemas']['SyncFailedInvalidLineV1'];
       /**
        * @description discriminator enum property added by openapi-typescript
@@ -394,9 +358,8 @@ export interface components {
     };
     /** @enum {integer} */
     SyncProtocolVersion: 1;
-    /** @description SyncRequest schema */
     SyncRequest: {
-      acks: string[] | null;
+      acks?: string[] | null;
       protocol: components['schemas']['SyncProtocolVersion'];
       types: components['schemas']['SyncRequestType'][] | null;
     };
@@ -409,54 +372,41 @@ export interface components {
       | 'AlertsV1'
       | 'AlertDirectionsV1'
       | 'TimetablesV1';
-    /** @description SyncResetV1 schema */
-    SyncResetV1: unknown;
-    SyncResetV1Line: {
+    SyncResetV1SyncStreamLine: {
       ack: string;
-      data: components['schemas']['SyncResetV1'];
+      data: unknown;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       type: 'SyncResetV1';
     };
-    /** @description SyncRouteDeleteV1 schema */
     SyncRouteDeleteV1: {
-      /** Format: uuid */
       routeId: string;
     };
-    /** @description SyncRouteV1 schema */
     SyncRouteV1: {
       active: boolean;
       darkColor: string;
-      /** Format: uuid */
       id: string;
       lightColor: string;
       longName: string;
       shortName: string;
     };
-    /** @description SyncRouteV2 schema */
     SyncRouteV2: {
       active: boolean;
       darkColor: string;
-      /** Format: uuid */
       id: string;
       isLoop: boolean;
       lightColor: string;
       longName: string;
       shortName: string;
     };
-    /** @description SyncStopDeleteV1 schema */
     SyncStopDeleteV1: {
-      /** Format: uuid */
       stopId: string;
     };
-    /** @description SyncStopV1 schema */
     SyncStopV1: {
       amenities: string[] | null;
-      /** Format: uuid */
       directionId: string;
-      /** Format: uuid */
       id: string;
       isTimepoint: boolean;
       /** Format: double */
@@ -464,41 +414,37 @@ export interface components {
       /** Format: double */
       lon: number;
       name: string;
+      /** Format: int64 */
       sequence: number;
     };
     SyncStreamLine:
-      | components['schemas']['RouteV1Line']
-      | components['schemas']['RouteV2Line']
-      | components['schemas']['RouteDeleteV1Line']
-      | components['schemas']['RouteDeleteV2Line']
-      | components['schemas']['DirectionV1Line']
-      | components['schemas']['DirectionDeleteV1Line']
-      | components['schemas']['StopV1Line']
-      | components['schemas']['StopDeleteV1Line']
-      | components['schemas']['AlertV1Line']
-      | components['schemas']['AlertDeleteV1Line']
-      | components['schemas']['AlertDirectionV1Line']
-      | components['schemas']['AlertDirectionDeleteV1Line']
-      | components['schemas']['TimetableV1Line']
-      | components['schemas']['TimetableDeleteV1Line']
-      | components['schemas']['SyncResetV1Line']
-      | components['schemas']['SyncCompleteV1Line'];
-    /** @description SyncTimetableDeleteV1 schema */
+      | components['schemas']['AlertDeleteV1SyncStreamLine']
+      | components['schemas']['AlertDirectionDeleteV1SyncStreamLine']
+      | components['schemas']['AlertDirectionV1SyncStreamLine']
+      | components['schemas']['AlertV1SyncStreamLine']
+      | components['schemas']['DirectionDeleteV1SyncStreamLine']
+      | components['schemas']['DirectionV1SyncStreamLine']
+      | components['schemas']['RouteDeleteV1SyncStreamLine']
+      | components['schemas']['RouteDeleteV2SyncStreamLine']
+      | components['schemas']['RouteV1SyncStreamLine']
+      | components['schemas']['RouteV2SyncStreamLine']
+      | components['schemas']['StopDeleteV1SyncStreamLine']
+      | components['schemas']['StopV1SyncStreamLine']
+      | components['schemas']['SyncCompleteV1SyncStreamLine']
+      | components['schemas']['SyncResetV1SyncStreamLine']
+      | components['schemas']['TimetableDeleteV1SyncStreamLine']
+      | components['schemas']['TimetableV1SyncStreamLine'];
     SyncTimetableDeleteV1: {
-      /** Format: uuid */
       timetableId: string;
     };
-    /** @description SyncTimetableV1 schema */
     SyncTimetableV1: {
       departures: string[] | null;
-      /** Format: uuid */
       id: string;
       /** Format: date */
       serviceDate: string;
-      /** Format: uuid */
       stopId: string;
     };
-    TimetableDeleteV1Line: {
+    TimetableDeleteV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncTimetableDeleteV1'];
       /**
@@ -507,7 +453,7 @@ export interface components {
        */
       type: 'TimetableDeleteV1';
     };
-    TimetableV1Line: {
+    TimetableV1SyncStreamLine: {
       ack: string;
       data: components['schemas']['SyncTimetableV1'];
       /**
@@ -539,11 +485,12 @@ export interface components {
       bounds: components['schemas']['TripBounds'];
       /** Format: date-time */
       departAt: string;
-      legs: components['schemas']['TripLeg'][] | null;
+      legs: components['schemas']['TripLeg'][];
       /** Format: double */
       walkingDistanceMeters: number;
+      /** Format: int64 */
       walkingSeconds: number;
-      warnings: string[] | null;
+      warnings: string[];
     };
     TripLeg: {
       /** Format: date-time */
@@ -566,10 +513,8 @@ export interface components {
       lon: number;
       name: string;
       stopCode: string | null;
-      /** Format: uuid */
       stopId: string | null;
     };
-    /** @description TripPlanRequest schema */
     TripPlanRequest: {
       destination: components['schemas']['TripEndpoint'];
       origin: components['schemas']['TripEndpoint'];
@@ -578,19 +523,17 @@ export interface components {
       time?: string;
       timeKind?: components['schemas']['TripTimeKind'];
     };
-    /** @description TripPlanResponse schema */
     TripPlanResponse: {
-      itineraries: components['schemas']['TripItinerary'][] | null;
+      itineraries: components['schemas']['TripItinerary'][];
     };
     /** @enum {string} */
     TripPreference: 'best' | 'fewerTransfers' | 'lessWalking';
     TripRide: {
-      /** Format: uuid */
       directionId: string | null;
       headsign: string;
-      /** Format: uuid */
       routeId: string | null;
       routeShortName: string;
+      /** Format: int64 */
       stopCount: number;
     };
     /** @enum {string} */
@@ -598,14 +541,12 @@ export interface components {
     TripWalk: {
       /** Format: double */
       distanceMeters: number;
-      steps: components['schemas']['TripWalkStep'][] | null;
+      steps: components['schemas']['TripWalkStep'][];
     };
     TripWalkStep: {
       instruction: string;
       path: string;
     };
-    /** @description unknown-interface schema */
-    'unknown-interface': unknown;
   };
   responses: never;
   parameters: never;
@@ -619,12 +560,11 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
-        Accept?: string;
+        'User-Agent'?: string;
       };
       path?: never;
       cookie?: never;
     };
-    /** @description Request body for dtos.ReportRequest */
     requestBody: {
       content: {
         'application/json': components['schemas']['ReportRequest'];
@@ -636,28 +576,15 @@ export interface operations {
         headers: {
           [name: string]: unknown;
         };
-        content: {
-          'application/json': components['schemas']['unknown-interface'];
-        };
+        content?: never;
       };
-      /** @description Bad Request _(validation or deserialization error)_ */
-      400: {
+      /** @description Error */
+      default: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['HTTPError'];
-          'application/xml': components['schemas']['HTTPError'];
-        };
-      };
-      /** @description Internal Server Error _(panics)_ */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPError'];
-          'application/xml': components['schemas']['HTTPError'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -665,46 +592,32 @@ export interface operations {
   syncStream: {
     parameters: {
       query?: never;
-      header?: {
-        Accept?: string;
-      };
+      header?: never;
       path?: never;
       cookie?: never;
     };
-    /** @description Request body for dtos.SyncRequest */
     requestBody: {
       content: {
         'application/json': components['schemas']['SyncRequest'];
       };
     };
     responses: {
-      /** @description One SyncStreamLine per line */
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/jsonlines+json': components['schemas']['SyncStreamLine'];
+          'application/jsonl': components['schemas']['SyncStreamLine'];
         };
       };
-      /** @description Bad Request _(validation or deserialization error)_ */
-      400: {
+      /** @description Error */
+      default: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['HTTPError'];
-          'application/xml': components['schemas']['HTTPError'];
-        };
-      };
-      /** @description Internal Server Error _(panics)_ */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPError'];
-          'application/xml': components['schemas']['HTTPError'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -712,13 +625,10 @@ export interface operations {
   planTrip: {
     parameters: {
       query?: never;
-      header?: {
-        Accept?: string;
-      };
+      header?: never;
       path?: never;
       cookie?: never;
     };
-    /** @description Request body for dtos.TripPlanRequest */
     requestBody: {
       content: {
         'application/json': components['schemas']['TripPlanRequest'];
@@ -734,33 +644,13 @@ export interface operations {
           'application/json': components['schemas']['TripPlanResponse'];
         };
       };
-      /** @description Bad Request _(validation or deserialization error)_ */
-      400: {
+      /** @description Error */
+      default: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['HTTPError'];
-          'application/xml': components['schemas']['HTTPError'];
-        };
-      };
-      /** @description Internal Server Error _(panics)_ */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPError'];
-          'application/xml': components['schemas']['HTTPError'];
-        };
-      };
-      /** @description The upstream trip planner failed */
-      502: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPError'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -769,7 +659,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
-        Accept?: string;
+        'X-App-Platform'?: string;
+        'X-App-Version'?: string;
       };
       path?: never;
       cookie?: never;
@@ -785,24 +676,13 @@ export interface operations {
           'application/json': components['schemas']['SupportedVersionResponse'];
         };
       };
-      /** @description Bad Request _(validation or deserialization error)_ */
-      400: {
+      /** @description Error */
+      default: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['HTTPError'];
-          'application/xml': components['schemas']['HTTPError'];
-        };
-      };
-      /** @description Internal Server Error _(panics)_ */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPError'];
-          'application/xml': components['schemas']['HTTPError'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
