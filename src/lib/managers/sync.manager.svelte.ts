@@ -50,7 +50,7 @@ export class SyncManager {
   #status = $state(SyncStatus.STARTING);
   #lastSyncedAt = $state<DateTime | null>(null);
 
-  #minimumVersion: string | null = null;
+  #versionCheck: Promise<boolean> | null = null;
   #startup: Promise<void> | null = null;
   #pendingSync: Promise<void> | null = null;
   #isPaused = false;
@@ -134,9 +134,17 @@ export class SyncManager {
     return this.#queue;
   }
 
-  async #checkVersion(): Promise<boolean> {
-    this.#minimumVersion ??= await getSupportedVersion();
-    const isSupported = isAppVersionSupported(this.#minimumVersion);
+  /** Asks the server once. Calls share the answer, and only a failure makes a later call ask again. */
+  #checkVersion(): Promise<boolean> {
+    this.#versionCheck ??= this.#requestVersionCheck().catch((error) => {
+      this.#versionCheck = null;
+      throw error;
+    });
+    return this.#versionCheck;
+  }
+
+  async #requestVersionCheck(): Promise<boolean> {
+    const isSupported = isAppVersionSupported(await getSupportedVersion());
     if (!isSupported) this.#status = SyncStatus.UNSUPPORTED;
     return isSupported;
   }

@@ -4,6 +4,7 @@ import { SyncManager, SyncStatus } from './sync.manager.svelte';
 const mocks = vi.hoisted(() => ({
   listeners: new Map<string, () => void>(),
   syncStream: vi.fn(),
+  getSupportedVersion: vi.fn(() => Promise.resolve('0.0.0')),
   acks: [] as string[],
   planSync: vi.fn(() => []),
   planFullSync: vi.fn(() => []),
@@ -17,7 +18,7 @@ vi.mock('@capacitor/app', () => ({
   },
 }));
 vi.mock('$lib/api/client', () => ({
-  getSupportedVersion: () => Promise.resolve('0.0.0'),
+  getSupportedVersion: mocks.getSupportedVersion,
   syncStream: mocks.syncStream,
   report: () => Promise.resolve(),
 }));
@@ -153,14 +154,15 @@ describe('SyncManager', () => {
 
   it('is synced only after the pages read the new data', async () => {
     const syncManager = await startedSyncManager();
-    let statusDuringRefresh;
-    mocks.refreshDbQueries.mockImplementationOnce(async () => {
-      statusDuringRefresh = syncManager.status;
-    });
+    let finishRefresh = () => {};
+    mocks.refreshDbQueries.mockReturnValueOnce(new Promise((resolve) => (finishRefresh = resolve)));
     expect(syncManager.status).toBe(SyncStatus.STARTING);
-    await syncManager.sync();
+    const sync = syncManager.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(syncManager.status).toBe(SyncStatus.SYNCING);
+    finishRefresh();
+    await sync;
 
-    expect(statusDuringRefresh).toBe(SyncStatus.SYNCING);
     expect(syncManager.status).toBe(SyncStatus.SYNCED);
   });
 
@@ -181,5 +183,23 @@ describe('SyncManager', () => {
 
     expect(syncManager.status).toBe(SyncStatus.UNSUPPORTED);
     expect(mocks.syncStream).not.toHaveBeenCalled();
+  });
+
+  it('shares one version check between startup and a sync', async () => {
+    mocks.getSupportedVersion.mockClear();
+    const syncManager = new SyncManager();
+    await Promise.all([syncManager.start(), syncManager.sync()]);
+
+    expect(mocks.getSupportedVersion).toHaveBeenCalledOnce();
+  });
+
+  it('asks for the version again after a check failed', async () => {
+    mocks.isSupported.mockImplementationOnce(() => {
+      throw new TypeError('Invalid Version');
+    });
+    const syncManager = await startedSyncManager();
+    await syncManager.sync();
+
+    expect(syncManager.status).toBe(SyncStatus.SYNCED);
   });
 });
