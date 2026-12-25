@@ -5,7 +5,12 @@
   import * as BottomSheet from '$lib/components/ui/bottom-sheet';
   import { planManager } from '$lib/managers/plan.manager.svelte';
   import { arrivalLabel, toTimelineSteps } from '$lib/utils/route-planning';
+  import { onMount } from 'svelte';
   import StepRow from './StepRow.svelte';
+
+  onMount(() => {
+    if (!planManager.selectedPlan) goto('/plan', { replaceState: true });
+  });
 
   const plan = $derived(planManager.selectedPlan);
   const steps = $derived(plan ? toTimelineSteps(plan) : []);

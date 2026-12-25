@@ -9,6 +9,7 @@
   import { useRoutes, useVehicles } from '$lib/data/app';
   import { departureStop } from '$lib/data/stop_estimates';
   import { type Bus, type Direction, type Location, type Route, type Stop } from '$lib/data/types';
+  import { frontPageManager } from '$lib/managers/frontpage.manager.svelte';
   import { mapManager } from '$lib/managers/map.manager.svelte';
   import { themeManager } from '$lib/managers/theme.manager.svelte';
   import { getLighterColor } from '$lib/utils/utils';
@@ -29,7 +30,9 @@
   const STOPS_ID = 'stops';
 
   const routes = useRoutes();
-  const view = $derived(resolveMapView(page, routes.data ?? []));
+  // Its own value, so opening a page does not make a new list and move the camera.
+  const shownRoutes = $derived(frontPageManager.shownRoutes(routes.data ?? []));
+  const view = $derived(resolveMapView(page, routes.data ?? [], shownRoutes));
   const openRoute = $derived(view.kind === 'route' ? view.route : null);
   const drawnRoutes = $derived(view.kind === 'overview' ? view.routes : openRoute);
   const trip = $derived(

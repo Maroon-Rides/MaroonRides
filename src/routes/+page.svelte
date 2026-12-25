@@ -12,7 +12,6 @@
   import { syncManager } from '$lib/managers/sync.manager.svelte';
   import { Preferences } from '@capacitor/preferences';
   import { Cog, Route } from '@lucide/svelte';
-  import { onMount } from 'svelte';
 
   let routes = useRoutes();
   // On first launch the database stays empty until the first sync lands.
@@ -20,8 +19,6 @@
     routes.isLoading || (routes.data?.length === 0 && syncManager.isSyncing),
   );
   const shownRoutes = $derived(frontPageManager.shownRoutes(routes.data ?? []));
-
-  onMount(async () => frontPageManager.loadFavorites());
 </script>
 
 {#key page.url.pathname}

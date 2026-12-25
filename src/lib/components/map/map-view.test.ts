@@ -1,14 +1,10 @@
 import type { TripItinerary } from '$lib/api/client';
 import type { Route } from '$lib/data/types';
-import { frontPageManager } from '$lib/managers/frontpage.manager.svelte';
 import { mapManager } from '$lib/managers/map.manager.svelte';
 import { planManager } from '$lib/managers/plan.manager.svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveMapView } from './map-view';
 
-vi.mock('@capacitor/preferences', () => ({
-  Preferences: { get: () => Promise.resolve({ value: null }) },
-}));
 vi.mock('@capacitor/geolocation', () => ({ Geolocation: {} }));
 vi.mock('$lib/data/route_planning', () => ({}));
 vi.mock('$lib/utils/layout', () => ({ sideSheetLayout: { current: false } }));
@@ -20,20 +16,20 @@ const routes = [route('01'), route('02')];
 const trip = { arriveAt: '2026-01-01T10:00' } as TripItinerary;
 
 const view = (id: string, params = {}) =>
-  resolveMapView({ route: { id }, params } as never, routes);
+  resolveMapView({ route: { id }, params } as never, routes, [routes[1]]);
 
 beforeEach(() => {
   mapManager.selectedDirectionId = '';
-  frontPageManager.selectedTab = 'all';
   planManager.selectedPlan = null;
 });
 
 describe('resolveMapView', () => {
-  it('draws only the favorites while that tab is selected', () => {
-    frontPageManager.selectedTab = 'favorites';
-    frontPageManager.favorites = ['02'];
+  it('uses the direction of an open timetable', () => {
+    const params = { id: '01', direction: '01-back' };
 
-    expect(view('/')).toEqual({ kind: 'overview', routes: [routes[1]] });
+    expect(view('/route/[id]/timetable/[stop]/[direction]', params)).toMatchObject({
+      direction: { id: '01-back' },
+    });
   });
 
   it('keeps the chosen direction on every page of the route', () => {
@@ -56,6 +52,6 @@ describe('resolveMapView', () => {
     planManager.openTrip(trip);
 
     expect(view('/plan/selection')).toEqual({ kind: 'trip', plan: trip, step: null });
-    expect(view('/plan')).toEqual({ kind: 'overview', routes });
+    expect(view('/plan')).toEqual({ kind: 'overview', routes: [routes[1]] });
   });
 });
