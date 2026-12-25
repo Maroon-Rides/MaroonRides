@@ -20,15 +20,18 @@ describe('OfflineTracker', () => {
     expect(tracker.isOffline).toBe(true);
   });
 
-  it('waits longer before going offline after a dropped connection', () => {
-    const tracker = new OfflineTracker();
-    tracker.update(ConnectionState.RECONNECTING);
+  it.each([ConnectionState.RECONNECTING, ConnectionState.RESUMING])(
+    'waits longer before going offline while %s',
+    (state) => {
+      const tracker = new OfflineTracker();
+      tracker.update(state);
 
-    vi.advanceTimersByTime(RECONNECT_GRACE_MS - 1);
-    expect(tracker.isOffline).toBe(false);
-    vi.advanceTimersByTime(1);
-    expect(tracker.isOffline).toBe(true);
-  });
+      vi.advanceTimersByTime(RECONNECT_GRACE_MS - 1);
+      expect(tracker.isOffline).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(tracker.isOffline).toBe(true);
+    },
+  );
 
   it('comes back online when the socket connects', () => {
     const tracker = new OfflineTracker();
