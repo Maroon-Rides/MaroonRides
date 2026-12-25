@@ -21,9 +21,9 @@ describe('locate state', () => {
     expect(mapManager.locate).toBe(LocateState.CENTERED);
   });
 
-  it('is no longer centered after the rider moves the map', () => {
+  it.each(['move', 'boxzoomend'])('is no longer centered after a %s by the rider', (event) => {
     mapManager.locate = LocateState.CENTERED;
-    map.emit('move', { originalEvent: {} });
+    map.emit(event, { originalEvent: {} });
 
     expect(mapManager.locate).toBe(LocateState.IDLE);
   });

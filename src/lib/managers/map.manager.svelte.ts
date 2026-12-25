@@ -50,6 +50,8 @@ class MapManager {
     this.map = map;
 
     map.on('move', this.#uncenterOnGesture);
+    // A box zoom has no original event on its moves.
+    map.on('boxzoomend', this.#uncenterOnGesture);
     map.on('styledata', this.#readAttribution);
 
     this.#readAttribution();
@@ -57,6 +59,7 @@ class MapManager {
 
   unregisterMap() {
     this.map?.off('move', this.#uncenterOnGesture);
+    this.map?.off('boxzoomend', this.#uncenterOnGesture);
     this.map?.off('styledata', this.#readAttribution);
 
     this.map = null;
