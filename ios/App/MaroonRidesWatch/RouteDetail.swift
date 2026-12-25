@@ -15,8 +15,13 @@ struct RouteDetail: View {
   @State var patternPaths = LoadState<[GetPatternPathsResponse]>.loading
   @State var favorited: Bool = false
   
+  // A refresh can bring a route with fewer directions than the one that was selected.
+  var directionIndex: Int {
+    route.directionList.indices.contains(selectedDirection) ? selectedDirection : 0
+  }
+  
   var selectedPath: PatternPath? {
-    let directionKey = route.directionList[selectedDirection].direction.key
+    let directionKey = route.directionList[directionIndex].direction.key
     return patternPaths.value?.first?.patternPaths.first { $0.directionKey == directionKey }
   }
   
@@ -89,18 +94,13 @@ struct RouteDetail: View {
       
       if (route.directionList.count > 1) {
         Button(action: {
-          var newSelected = selectedDirection + 1
-          
-          if newSelected >= route.directionList.count {
-            newSelected = 0
-          }
-          selectedDirection = newSelected
+          selectedDirection = (directionIndex + 1) % route.directionList.count
         }) {
           HStack(alignment: .center) {
             Image(systemName: "chevron.up.chevron.down")
             
             MarqueeText(
-              text: "to " + route.directionList[selectedDirection].destination,
+              text: "to " + route.directionList[directionIndex].destination,
               font: UIFont.systemFont(ofSize: 16),
               leftFade: 8,
               rightFade: 8,
@@ -126,8 +126,8 @@ struct RouteDetail: View {
               // if we are the last element and there is another direction, use that direction for estimate
               // this fixed the "no departure times" that the last element on multidirection route would always have
               direction: route.directionList.count > 1 && i == selectedPath.patternPoints.count-1
-                ? route.directionList[selectedDirection == 0 ? 1 : 0].direction
-                : route.directionList[selectedDirection].direction,
+                ? route.directionList[directionIndex == 0 ? 1 : 0].direction
+                : route.directionList[directionIndex].direction,
               route: route
             )
           }
