@@ -73,7 +73,7 @@ export const useTripPlan = (
           time: date.toISOString(),
           timeKind: TIME_KINDS[deadline],
         }),
-      enabled: !!origin?.location && !!destination?.location,
+      enabled: !!origin && !!destination,
       staleTime: TRIP_PLAN_STALE_TIME,
     };
   });
