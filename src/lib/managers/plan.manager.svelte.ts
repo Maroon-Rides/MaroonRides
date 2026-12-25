@@ -175,6 +175,11 @@ class PlanManager {
     this.activeInput = null;
   }
 
+  openTrip(trip: TripItinerary) {
+    this.selectedPlan = trip;
+    this.shownInstruction = null;
+  }
+
   swapLocations() {
     [this.start, this.end] = [this.end, this.start];
     this.activeInput = null;

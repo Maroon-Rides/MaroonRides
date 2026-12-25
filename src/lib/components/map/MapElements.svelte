@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
+  import { goto, onNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import {
     circleLayerId,
     type MapCircle,
@@ -12,12 +13,15 @@
   import { themeManager } from '$lib/managers/theme.manager.svelte';
   import { getLighterColor } from '$lib/utils/utils';
   import { Geolocation } from '@capacitor/geolocation';
-  import { uniqBy } from 'lodash-es';
-  import { onMount } from 'svelte';
+  import { processRoutePlanMapComponents } from '$lib/utils/route-planning';
+  import { castArray, maxBy, uniqBy } from 'lodash-es';
+  import { onMount, untrack } from 'svelte';
   import MapCircleLayer from '../ui/map/MapCircleLayer.svelte';
   import MapMarker from '../ui/map/MapMarker.svelte';
   import MapRoute from '../ui/map/MapRoute.svelte';
   import MarkerContent from '../ui/map/MarkerContent.svelte';
+  import PlanMapElements from './PlanMapElements.svelte';
+  import { resolveMapView } from './map-view';
   import BusMarker from './marker/BusMarker.svelte';
   import BusPopup from './popup/BusPopup.svelte';
   import StopPopup from './popup/StopPopup.svelte';
@@ -25,7 +29,29 @@
   const STOPS_ID = 'stops';
 
   const routes = useRoutes();
-  const busLocations = $derived(useVehicles(() => ({ route: mapManager.selectedRoute })));
+  const view = $derived(resolveMapView(page, routes.data ?? []));
+  const openRoute = $derived(view.kind === 'route' ? view.route : null);
+  const drawnRoutes = $derived(view.kind === 'overview' ? view.routes : openRoute);
+  const trip = $derived(
+    view.kind === 'trip' ? processRoutePlanMapComponents(view.plan, view.step) : null,
+  );
+  const busLocations = useVehicles(() => ({ route: openRoute }));
+
+  // Only a change of subject moves the camera. Fitting also reads the window size, which must not.
+  $effect(() => {
+    const points = trip
+      ? trip.highlighted.length > 0
+        ? trip.highlighted
+        : trip.markers
+      : castArray(drawnRoutes ?? []).flatMap((route) =>
+          route.directions.flatMap((direction) => direction.pathPoints),
+        );
+    untrack(() => mapManager.zoomToFitPoints(points));
+  });
+
+  onNavigate(() => {
+    mapManager.selected = null;
+  });
 
   let userLocation: Location | null = $state(null);
 
@@ -43,40 +69,29 @@
     };
   });
 
-  const drawnRouteIds = $derived(mapManager.drawnRoutes.map((route) => route.id));
+  const drawnRouteIds = $derived(castArray(drawnRoutes ?? []).map((route) => route.id));
 
   function isDirectionSelected(directionId: string) {
-    return directionId === mapManager.selectedDirectionId || mapManager.selectedDirectionId === '';
+    return view.kind !== 'route' || view.direction?.id === directionId;
   }
 
   // Stacked routes all fire on one tap. The one drawn on top wins.
-  let requestedRoutes: Array<{ route: Route; index: number }> = [];
-  let flushScheduled = false;
-  let stopWasTapped = false;
+  let tappedRoutes: Array<{ route: Route; index: number }> = [];
 
-  function requestRoute(route: Route, index: number) {
-    requestedRoutes.push({ route, index });
-    if (flushScheduled) return;
-    flushScheduled = true;
+  function onRouteTap(route: Route, index: number) {
+    tappedRoutes.push({ route, index });
     // Runs once every route's onclick for this tap has fired.
-    queueMicrotask(finalizeRoute);
+    if (tappedRoutes.length === 1) queueMicrotask(openTopmostRoute);
   }
 
-  function finalizeRoute() {
-    flushScheduled = false;
-    const topmost = requestedRoutes.reduce((a, b) => (b.index > a.index ? b : a)).route;
-    requestedRoutes.length = 0;
-    // Stops draw over the lines, so a tap on a stop is not a route tap.
-    if (!stopWasTapped) goto(`/route/${topmost.id}`);
-  }
-
-  function markStopTapped() {
-    stopWasTapped = true;
-    queueMicrotask(() => (stopWasTapped = false));
+  function openTopmostRoute() {
+    const topmost = maxBy(tappedRoutes, 'index')!.route;
+    tappedRoutes = [];
+    goto(`/route/${topmost.id}`);
   }
 
   const stopsByDirection = $derived(
-    (mapManager.selectedRoute?.directions ?? []).map((direction) => ({
+    (openRoute?.directions ?? []).map((direction) => ({
       direction,
       stops: uniqBy(direction.stops, 'id'),
     })),
@@ -104,7 +119,7 @@
   );
 
   const stopColors = $derived.by(() => {
-    const route = mapManager.selectedRoute;
+    const route = openRoute;
     if (!route) return null;
 
     const color = themeManager.tintFor(route);
@@ -127,7 +142,6 @@
   });
 
   function selectStop(stopId: string) {
-    markStopTapped();
     mapManager.selected = stopId === selectedStop?.stop.id ? null : { type: 'stop', id: stopId };
   }
 
@@ -141,12 +155,12 @@
 
   const selectedBus = $derived(
     mapManager.selected?.type === 'bus'
-      ? busLocations?.data?.find((bus) => bus.id === mapManager.selected?.id)
+      ? busLocations.data?.find((bus) => bus.id === mapManager.selected?.id)
       : null,
   );
 
   const selectedStop = $derived.by(() => {
-    const route = mapManager.selectedRoute;
+    const route = openRoute;
     if (!route || mapManager.selected?.type !== 'stop') return null;
 
     const stopId = mapManager.selected.id;
@@ -168,12 +182,8 @@
       coordinates={direction.pathPoints.map((point) => [point.longitude, point.latitude])}
       color={themeManager.tintFor(route)}
       id={`${route.id}-${direction.id}`}
-      onclick={() => {
-        // Unselected directions still draw faded, so isShown would let them take taps.
-        if (!isSelected) return;
-        requestRoute(route, index);
-      }}
-      interactive={isShown}
+      onclick={() => onRouteTap(route, index)}
+      interactive={isShown && view.kind === 'overview'}
       beforeId={circleLayerId(STOPS_ID)}
       {opacity}
       width={5}
@@ -235,7 +245,7 @@
   {@render timepointMarker(direction, stop)}
 {/each}
 
-{#each busLocations?.data ?? [] as bus (bus.id)}
+{#each busLocations.data ?? [] as bus (bus.id)}
   {@render busMarker(bus)}
 {/each}
 
@@ -247,6 +257,10 @@
     <StopPopup {route} {stop} {estimateStop} onclose={() => (mapManager.selected = null)} />
   {/each}
 {/each}
+
+{#if trip}
+  <PlanMapElements components={trip} />
+{/if}
 
 {#if userLocation}
   <MapMarker longitude={userLocation.longitude} latitude={userLocation.latitude} zIndex={30}>

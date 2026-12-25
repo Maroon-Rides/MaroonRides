@@ -1,7 +1,7 @@
 <script lang="ts">
   import favicon from '$lib/assets/favicon.png';
   import MapElements from '$lib/components/map/MapElements.svelte';
-  import PlanMapElements from '$lib/components/map/PlanMapElements.svelte';
+  import { openRouteId } from '$lib/components/map/map-view';
   import OfflinePill from '$lib/components/OfflinePill.svelte';
   import UpdateRequired from '$lib/components/UpdateRequired.svelte';
   import WebHeader from '$lib/components/WebHeader.svelte';
@@ -23,11 +23,7 @@
 
   let { children } = $props();
 
-  const ROUTE_PAGES = '/route/[id]';
-
-  $effect(() =>
-    liveDataManager.subscribe(page.route.id?.startsWith(ROUTE_PAGES) ? page.params.id! : null),
-  );
+  $effect(() => liveDataManager.subscribe(openRouteId(page)));
 
   onDestroy(() => {
     mapManager.unregisterMap();
@@ -64,7 +60,6 @@
       <MapControls showCompass={true} />
 
       <MapElements />
-      <PlanMapElements />
     </Map>
   </div>
 

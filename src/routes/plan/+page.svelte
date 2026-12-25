@@ -131,7 +131,7 @@
               subtitle={arrivalLabel(trip)}
               sideArrow={true}
               onclick={() => {
-                planManager.selectedPlan = trip;
+                planManager.openTrip(trip);
                 goto('/plan/selection');
               }}
             />

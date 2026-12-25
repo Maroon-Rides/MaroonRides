@@ -14,7 +14,6 @@
   import { liveDataManager } from '$lib/managers/live-data.manager.svelte';
   import { mapManager } from '$lib/managers/map.manager.svelte';
   import { Bell, BellRing, CloudOff, Star } from '@lucide/svelte';
-  import { untrack } from 'svelte';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -23,18 +22,7 @@
   const route = $derived(routeQuery.data ?? null);
   const alerts = useAlerts(() => ({ routeId: data.routeId }));
   const isFavorite = $derived(!!route && frontPageManager.isFavorite(route.routeCode));
-  const selectedDirection = $derived(
-    route?.directions.find((d) => d.id === mapManager.selectedDirectionId) ?? null,
-  );
-
-  $effect(() => {
-    mapManager.setSelectedRoute(route);
-    untrack(() => {
-      mapManager.selectedDirectionId = route?.directions[0].id ?? '';
-    });
-
-    return () => mapManager.setSelectedRoute(null);
-  });
+  const selectedDirection = $derived(route && mapManager.directionOn(route));
 
   function onClose() {
     goto('/');
@@ -82,7 +70,12 @@
         </div>
 
         {#if (route?.directions.length ?? 1) > 1}
-          <Tabs.Root bind:value={mapManager.selectedDirectionId} class="w-full">
+          <Tabs.Root
+            bind:value={
+              () => selectedDirection?.id ?? '', (id) => (mapManager.selectedDirectionId = id)
+            }
+            class="w-full"
+          >
             <Tabs.List>
               {#each route?.directions as direction}
                 <Tabs.Trigger value={direction.id}>{direction.name}</Tabs.Trigger>

@@ -1,4 +1,4 @@
-import type { Location, Route, Stop } from '$lib/data/types';
+import type { Direction, Location, Route, Stop } from '$lib/data/types';
 import { findBoundingBox } from '$lib/utils/geo';
 import { SIDE_SHEET_OCCUPIED_PX, sideSheetLayout } from '$lib/utils/layout';
 import MapLibreGL, { type VectorSourceSpecification } from 'maplibre-gl';
@@ -10,8 +10,7 @@ class MapManager {
 
   isCentered: boolean = $state(false);
 
-  drawnRoutes: Route[] = $state([]);
-  selectedRoute: Route | null = $state(null);
+  /** The direction the rider last chose, on any route. Read it with `directionOn`. */
   selectedDirectionId: string = $state('');
 
   /** The one map item with an open popup. */
@@ -53,34 +52,10 @@ class MapManager {
     this.map = null;
   }
 
-  setDrawnRoutes(routes: Route[], animateTo: boolean = true) {
-    this.drawnRoutes = routes;
-
-    if (animateTo) {
-      const allPoints = routes.flatMap((route) =>
-        route.directions.flatMap((direction) =>
-          direction.pathPoints.map((point) => ({
-            latitude: point.latitude,
-            longitude: point.longitude,
-          })),
-        ),
-      );
-
-      if (allPoints.length > 0) {
-        this.zoomToFitPoints(allPoints);
-      }
-    }
-  }
-
-  setSelectedRoute(route: Route | null) {
-    if (!this.map) return;
-
-    this.selectedRoute = route;
-    this.selected = null;
-    this.selectedDirectionId = '';
-    if (route) {
-      this.setDrawnRoutes([route]);
-    }
+  directionOn(route: Route): Direction | undefined {
+    return (
+      route.directions.find(({ id }) => id === this.selectedDirectionId) ?? route.directions[0]
+    );
   }
 
   zoomToStop(stop: Stop) {
