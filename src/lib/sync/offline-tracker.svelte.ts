@@ -1,7 +1,13 @@
-import { ConnectionState } from '$lib/sync/live-socket';
-
 export const FIRST_CONNECT_GRACE_MS = 5_000;
 export const RECONNECT_GRACE_MS = 15_000;
+
+export enum ConnectionState {
+  IDLE = 'idle',
+  CONNECTING = 'connecting',
+  CONNECTED = 'connected',
+  RECONNECTING = 'reconnecting',
+  PAUSED = 'paused',
+}
 
 const GRACE_MS: Partial<Record<ConnectionState, number>> = {
   [ConnectionState.CONNECTING]: FIRST_CONNECT_GRACE_MS,
