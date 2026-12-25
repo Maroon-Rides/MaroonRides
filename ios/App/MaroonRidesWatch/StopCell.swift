@@ -12,19 +12,18 @@ struct StopCell: View {
   var direction: Direction
   var route: MapRoute
   
-  @State var estimates: GetNextDepartTimesResponse?
-  @State var error: Error?
+  @State var estimates = LoadState<[DepartTime]>.loading
   
   @EnvironmentObject var apiManager: APIManager
   
   func updateStopEstimates() {
     apiManager.getNextDepartureTimes(routeId: route.key, directionIds: [direction.key], stopCode: stop.stopCode)
       .sink(receiveCompletion: { completion in
-        if case .failure(let error) = completion {
-            self.error = error
+        if case .failure = completion {
+            estimates.fail()
         }
       }, receiveValue: { data in
-          estimates = data
+          estimates = .loaded(data.routeDirectionTimes.first?.nextDeparts ?? [])
       })
       .store(in: &apiManager.cancellables)
   }
@@ -38,17 +37,16 @@ struct StopCell: View {
         Text(stop.name)
         Spacer()
       }
-      if estimates == nil || error != nil {
-        if error != nil {
-          Text("Error loading stop times")
-            .foregroundStyle(.gray)
-        } else {
-          ProgressView()
-            .progressViewStyle(.circular)
-            .padding()
-        }
-      } else {
-        if (estimates?.routeDirectionTimes[0].nextDeparts.count == 0) {
+      switch estimates {
+      case .loading:
+        ProgressView()
+          .progressViewStyle(.circular)
+          .padding()
+      case .failed:
+        Text("Error loading stop times")
+          .foregroundStyle(.gray)
+      case .loaded(let departs):
+        if departs.isEmpty {
           HStack {
             Text("No times to show")
               .font(.subheadline)
@@ -58,9 +56,9 @@ struct StopCell: View {
         } else {
           ScrollView(.horizontal) {
             HStack {
-              ForEach((estimates?.routeDirectionTimes[0].nextDeparts.deduplicated(by: \.estimatedDepartTimeUtc))!, id: \.scheduledDepartTimeUtc) { depart in
+              ForEach(departs.deduplicated(by: \.estimatedDepartTimeUtc), id: \.scheduledDepartTimeUtc) { depart in
                 // if first time
-                if estimates?.routeDirectionTimes[0].nextDeparts.firstIndex(where: {$0.scheduledDepartTimeUtc == depart.scheduledDepartTimeUtc}) == 0 {
+                if depart.scheduledDepartTimeUtc == departs.first?.scheduledDepartTimeUtc {
                   TimeBubble(
                     date: (depart.estimatedDepartTimeUtc ?? depart.scheduledDepartTimeUtc)!,
                     isLive: depart.estimatedDepartTimeUtc != nil,
