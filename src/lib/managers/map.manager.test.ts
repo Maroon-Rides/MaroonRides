@@ -14,26 +14,23 @@ beforeEach(() => {
 });
 
 describe('locate state', () => {
-  it('stays centered while the camera turns north on its own', () => {
+  it('stays centered while the camera flies to the rider', () => {
     mapManager.locate = LocateState.CENTERED;
-    map.emit('rotate', {});
+    map.emit('move', {});
 
     expect(mapManager.locate).toBe(LocateState.CENTERED);
   });
 
-  it.each(['rotate', 'pitch', 'dragstart'])(
-    'is no longer centered after a %s by the rider',
-    (event) => {
-      mapManager.locate = LocateState.CENTERED;
-      map.emit(event, { originalEvent: {} });
+  it('is no longer centered after the rider moves the map', () => {
+    mapManager.locate = LocateState.CENTERED;
+    map.emit('move', { originalEvent: {} });
 
-      expect(mapManager.locate).toBe(LocateState.IDLE);
-    },
-  );
+    expect(mapManager.locate).toBe(LocateState.IDLE);
+  });
 
   it('keeps locating when the rider moves the map before the position arrives', () => {
     mapManager.locate = LocateState.LOCATING;
-    map.emit('dragstart', { originalEvent: {} });
+    map.emit('move', { originalEvent: {} });
 
     expect(mapManager.locate).toBe(LocateState.LOCATING);
   });

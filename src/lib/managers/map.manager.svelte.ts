@@ -28,11 +28,7 @@ class MapManager {
   mapWidth: number = $state(0);
   mapHeight: number = $state(0);
 
-  #uncenter = () => {
-    if (this.locate === LocateState.CENTERED) this.locate = LocateState.IDLE;
-  };
-
-  // Centering the map can turn it too, and only moves by the rider have an original event.
+  // Centering moves the map too, and only moves by the rider have an original event.
   #uncenterOnGesture = ({ originalEvent }: MapLibreGL.MapLibreEvent<unknown>) => {
     if (originalEvent) this.#uncenter();
   };
@@ -46,21 +42,21 @@ class MapManager {
     this.map?.off('styledata', this.#readAttribution);
   };
 
+  #uncenter() {
+    if (this.locate === LocateState.CENTERED) this.locate = LocateState.IDLE;
+  }
+
   registerMap(map: MapLibreGL.Map) {
     this.map = map;
 
-    map.on('rotate', this.#uncenterOnGesture);
-    map.on('pitch', this.#uncenterOnGesture);
-    map.on('dragstart', this.#uncenter);
+    map.on('move', this.#uncenterOnGesture);
     map.on('styledata', this.#readAttribution);
 
     this.#readAttribution();
   }
 
   unregisterMap() {
-    this.map?.off('rotate', this.#uncenterOnGesture);
-    this.map?.off('pitch', this.#uncenterOnGesture);
-    this.map?.off('dragstart', this.#uncenter);
+    this.map?.off('move', this.#uncenterOnGesture);
     this.map?.off('styledata', this.#readAttribution);
 
     this.map = null;
