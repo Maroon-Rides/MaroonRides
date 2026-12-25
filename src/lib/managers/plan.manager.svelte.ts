@@ -58,7 +58,8 @@ async function currentPosition(signal: AbortSignal): Promise<Location> {
     const { coords } = await Geolocation.getCurrentPosition({ enableHighAccuracy: true });
     return { latitude: coords.latitude, longitude: coords.longitude };
   } finally {
-    signal.throwIfAborted();
+    // throwIfAborted() needs iOS 15.4, and the app supports iOS 15.0.
+    if (signal.aborted) throw new DOMException('Position no longer needed', 'AbortError');
   }
 }
 
