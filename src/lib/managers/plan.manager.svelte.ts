@@ -52,11 +52,14 @@ class PlanEndpoint {
   }
 }
 
-// A position read for a choice the user has since changed is dropped instead of applied.
+// A position or failure for a choice the user has since changed is dropped instead of applied.
 async function currentPosition(signal: AbortSignal): Promise<Location> {
-  const { coords } = await Geolocation.getCurrentPosition({ enableHighAccuracy: true });
-  if (signal.aborted) throw new DOMException('Position no longer needed', 'AbortError');
-  return { latitude: coords.latitude, longitude: coords.longitude };
+  try {
+    const { coords } = await Geolocation.getCurrentPosition({ enableHighAccuracy: true });
+    return { latitude: coords.latitude, longitude: coords.longitude };
+  } finally {
+    signal.throwIfAborted();
+  }
 }
 
 /** The searches and lookups behind the plan pages. They live as long as the layout that made them. */

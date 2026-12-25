@@ -7,15 +7,22 @@ const mocks = vi.hoisted(() => ({
   myLocation: {} as { current?: object; error?: Error },
   suggestions: {} as object,
   tripPlan: {} as object,
+  locate: (_wanted: boolean, _was: boolean, _context: { signal: AbortSignal }): unknown => null,
+  getCurrentPosition: vi.fn(),
 }));
 
-vi.mock('@capacitor/geolocation', () => ({ Geolocation: {} }));
+vi.mock('@capacitor/geolocation', () => ({
+  Geolocation: { getCurrentPosition: mocks.getCurrentPosition },
+}));
 vi.mock('$lib/data/route_planning', () => ({
   useStopSearch: () => mocks.suggestions,
   useTripPlan: () => mocks.tripPlan,
 }));
 vi.mock('runed', () => ({
-  resource: () => mocks.myLocation,
+  resource: (_: unknown, locate: typeof mocks.locate) => {
+    mocks.locate = locate;
+    return mocks.myLocation;
+  },
   Debounced: class {
     constructor(private readonly term: () => string) {}
     get current() {
@@ -98,6 +105,14 @@ describe('PlanManager view', () => {
     mocks.myLocation.error = new Error('denied');
 
     expect(planManager.view).toEqual({ kind: 'message', text: PlanMessage.LOCATION_UNAVAILABLE });
+  });
+
+  it('drops a failed position that is no longer wanted', async () => {
+    mocks.getCurrentPosition.mockRejectedValue(new Error('denied'));
+
+    await expect(mocks.locate(true, false, { signal: AbortSignal.abort() })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
   });
 
   it('reports a request that waits for the network', () => {
