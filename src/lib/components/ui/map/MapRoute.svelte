@@ -181,6 +181,7 @@
     map.on('mouseleave', layerId, handleMouseLeave);
 
     return () => {
+      handleMouseLeave();
       map.off('click', layerId, handleClick);
       map.off('click', hitLayerId, handleClick);
       map.off('mouseenter', layerId, handleMouseEnter);

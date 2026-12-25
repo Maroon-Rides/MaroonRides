@@ -3,29 +3,17 @@
   import { page } from '$app/state';
   import * as Accordion from '$lib/components/ui/accordion';
   import * as BottomSheet from '$lib/components/ui/bottom-sheet';
-  import { mapManager } from '$lib/managers/map.manager.svelte';
   import { planManager } from '$lib/managers/plan.manager.svelte';
   import { arrivalLabel, toTimelineSteps } from '$lib/utils/route-planning';
+  import { onMount } from 'svelte';
   import StepRow from './StepRow.svelte';
 
-  $effect(() => {
-    if (!planManager.selectedPlan) onClose();
-  });
-
-  // Bus routes come back when the page closes.
-  let mapRoutes = [...mapManager.drawnRoutes];
-  $effect(() => {
-    mapManager.setDrawnRoutes([], false);
-    planManager.shownInstruction = null;
+  onMount(() => {
+    if (!planManager.selectedPlan) goto('/plan', { replaceState: true });
   });
 
   const plan = $derived(planManager.selectedPlan);
   const steps = $derived(plan ? toTimelineSteps(plan) : []);
-
-  function onClose() {
-    mapManager.setDrawnRoutes(mapRoutes);
-    goto('/plan');
-  }
 </script>
 
 {#key page.url.pathname}
@@ -39,7 +27,7 @@
     {#snippet header()}
       <BottomSheet.Header title="Trip Plan" subtitle={plan ? arrivalLabel(plan) : ''}>
         {#snippet actions()}
-          <BottomSheet.CloseButton onclick={onClose} />
+          <BottomSheet.CloseButton onclick={() => history.back()} />
         {/snippet}
       </BottomSheet.Header>
     {/snippet}

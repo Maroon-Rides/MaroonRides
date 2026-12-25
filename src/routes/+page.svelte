@@ -9,28 +9,16 @@
   import * as Tabs from '$lib/components/ui/tabs';
   import { useRoutes } from '$lib/data/app';
   import { frontPageManager } from '$lib/managers/frontpage.manager.svelte';
-  import { mapManager } from '$lib/managers/map.manager.svelte';
   import { syncManager } from '$lib/managers/sync.manager.svelte';
   import { Preferences } from '@capacitor/preferences';
   import { Cog, Route } from '@lucide/svelte';
-  import { onMount } from 'svelte';
 
   let routes = useRoutes();
   // On first launch the database stays empty until the first sync lands.
   const isLoading = $derived(
     routes.isLoading || (routes.data?.length === 0 && syncManager.isSyncing),
   );
-  const favRoutes = $derived(
-    routes.data?.filter((route) => frontPageManager.favorites.includes(route.routeCode)) ?? [],
-  );
-
-  $effect(() => {
-    mapManager.setDrawnRoutes(
-      frontPageManager.selectedTab == 'all' ? (routes.data ?? []) : favRoutes,
-    );
-  });
-
-  onMount(async () => frontPageManager.loadFavorites());
+  const shownRoutes = $derived(frontPageManager.shownRoutes(routes.data ?? []));
 </script>
 
 {#key page.url.pathname}
@@ -78,13 +66,13 @@
           <p>Error loading routes: {routes.error.message}</p>
         {/if}
 
-        {#each routes.data ?? [] as route}
+        {#each shownRoutes as route}
           <RouteRow {route} onclick={() => goto(`/route/${route.id}`)} />
         {/each}
       </Card.Content>
     {:else if frontPageManager.selectedTab === 'favorites'}
       <Card.Content class="flex flex-col gap-4 px-4 pt-4 pb-10">
-        {#if favRoutes.length === 0 && !isLoading}
+        {#if shownRoutes.length === 0 && !isLoading}
           <p class="text-center text-sm text-muted-foreground">There are no favorited routes.</p>
         {/if}
 
@@ -92,7 +80,7 @@
           <Spinner class="size-6 self-center" />
         {/if}
 
-        {#each favRoutes as route}
+        {#each shownRoutes as route}
           <RouteRow {route} onclick={() => goto(`/route/${route.id}`)} />
         {/each}
       </Card.Content>

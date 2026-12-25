@@ -1,3 +1,4 @@
+import type { Route } from '$lib/data/types';
 import { toggleFavorite } from '$lib/utils/prefs';
 import { Preferences } from '@capacitor/preferences';
 
@@ -19,6 +20,12 @@ class FrontPageManager {
   }
   async loadFavorites() {
     this.favorites = JSON.parse((await Preferences.get({ key: 'favorites' })).value ?? '[]');
+  }
+
+  /** The routes under the selected tab. */
+  shownRoutes(routes: Route[]): Route[] {
+    if (this.selectedTab === 'all') return routes;
+    return routes.filter(({ routeCode }) => this.isFavorite(routeCode));
   }
 
   isFavorite(routeCode: string) {
