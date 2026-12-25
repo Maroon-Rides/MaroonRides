@@ -27,7 +27,7 @@
     {#snippet header()}
       <BottomSheet.Header title="Trip Plan" subtitle={plan ? arrivalLabel(plan) : ''}>
         {#snippet actions()}
-          <BottomSheet.CloseButton onclick={() => goto('/plan')} />
+          <BottomSheet.CloseButton onclick={() => goto('/plan', { replaceState: true })} />
         {/snippet}
       </BottomSheet.Header>
     {/snippet}
