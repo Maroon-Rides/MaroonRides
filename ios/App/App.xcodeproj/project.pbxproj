@@ -23,6 +23,7 @@
 		559A30BA1E8D261070642A71 /* RouteList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 384260F505EC8DA6BEB38FAA /* RouteList.swift */; };
 		6E2B53FA80CDEE1974B8D2C4 /* APITypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BEE7B5A9696C61048F5F34D /* APITypes.swift */; };
 		7110240F37A529829BF33BE1 /* Utils.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A7CE577C3F01F62D04AAF0 /* Utils.swift */; };
+		B8D2E3F405162738495061B2 /* LoadState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C1D2E3F4051627384950A1 /* LoadState.swift */; };
 		7E6B1CC7824D2CB917D59816 /* StopCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99B795A6F30EC3AB5A01509B /* StopCell.swift */; };
 		7FB7AA3CF040E8320320C5A1 /* TimeBubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64D6556DA1947E4142D5F6E6 /* TimeBubble.swift */; };
 		821E29AF9ED39EA5444DE831 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01FC92B224665152E31AD51A /* ContentView.swift */; };
@@ -78,6 +79,7 @@
 		6A4D9457FEDE47C0A8AA30BC /* RouteCell.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RouteCell.swift; sourceTree = "<group>"; };
 		797B40A4EB3068F93F529367 /* RouteDetail.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RouteDetail.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		A7C1D2E3F4051627384950A1 /* LoadState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoadState.swift; sourceTree = "<group>"; };
 		99B795A6F30EC3AB5A01509B /* StopCell.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StopCell.swift; sourceTree = "<group>"; };
 		B0F836A14DBDBDF07E28F5E5 /* MaroonRidesWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MaroonRidesWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D0A7CE577C3F01F62D04AAF0 /* Utils.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Utils.swift; sourceTree = "<group>"; };
@@ -160,6 +162,7 @@
 				6A4D9457FEDE47C0A8AA30BC /* RouteCell.swift */,
 				797B40A4EB3068F93F529367 /* RouteDetail.swift */,
 				384260F505EC8DA6BEB38FAA /* RouteList.swift */,
+				A7C1D2E3F4051627384950A1 /* LoadState.swift */,
 				99B795A6F30EC3AB5A01509B /* StopCell.swift */,
 				64D6556DA1947E4142D5F6E6 /* TimeBubble.swift */,
 				D0A7CE577C3F01F62D04AAF0 /* Utils.swift */,
@@ -307,6 +310,7 @@
 				0359061FB3FF222BB781DE87 /* RouteCell.swift in Sources */,
 				E05D0EB8738D5AE0ECA46BD3 /* RouteDetail.swift in Sources */,
 				559A30BA1E8D261070642A71 /* RouteList.swift in Sources */,
+				B8D2E3F405162738495061B2 /* LoadState.swift in Sources */,
 				7E6B1CC7824D2CB917D59816 /* StopCell.swift in Sources */,
 				7FB7AA3CF040E8320320C5A1 /* TimeBubble.swift in Sources */,
 				7110240F37A529829BF33BE1 /* Utils.swift in Sources */,

@@ -11,7 +11,6 @@ struct RouteList: View {
   @EnvironmentObject var apiManager: APIManager
   
   @State var favorites: [String] = []
-  @State var error: Error?
   
   func getDirectionString(directions: [DirectionList]) -> String {
       return directions[0].destination + " | " + directions[1].destination
@@ -22,17 +21,7 @@ struct RouteList: View {
   }
   
   var body: some View {
-    if (apiManager.baseData?.routes ?? []).count == 0  || apiManager.error != nil {
-      if (apiManager.error != nil) {
-        ErrorView(text: "There was an error loading the routes.")
-      } else {
-        VStack {
-          ProgressView()
-            .progressViewStyle(.circular)
-            .scaleEffect(1)
-        }
-      }
-    } else {
+    if let routes = apiManager.baseData.value?.routes, !routes.isEmpty {
       List {
         // Favorites
         if (favorites.count > 0) {
@@ -40,7 +29,7 @@ struct RouteList: View {
             Image(systemName: "star.fill")
             Text("Favorites")
           }) {
-            ForEach(apiManager.baseData?.routes ?? [], id: \.key) { route in
+            ForEach(routes, id: \.key) { route in
               if (favorites.contains(route.shortName)) {
                 NavigationLink {
                   RouteDetail(route: route, favorited: true)
@@ -64,7 +53,7 @@ struct RouteList: View {
           Image(systemName: "point.bottomleft.forward.to.point.topright.scurvepath.fill")
           Text("All Routes")
         }) {
-          ForEach(apiManager.baseData?.routes ?? [], id: \.key) { route in
+          ForEach(routes, id: \.key) { route in
             NavigationLink {
               RouteDetail(route: route)
             }
@@ -84,6 +73,14 @@ struct RouteList: View {
       .onAppear(perform: {
         reloadFavorites()
       })
+    } else if apiManager.baseData.isLoading {
+      VStack {
+        ProgressView()
+          .progressViewStyle(.circular)
+          .scaleEffect(1)
+      }
+    } else {
+      ErrorView(text: "There was an error loading the routes.")
     }
   }
 }

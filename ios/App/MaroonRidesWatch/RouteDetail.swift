@@ -12,23 +12,24 @@ struct RouteDetail: View {
   @EnvironmentObject var apiManager: APIManager
   
   @State var selectedDirection = 0
-  @State var patternPaths: [GetPatternPathsResponse] = []
-  @State var selectedPath: PatternPath?
+  @State var patternPaths = LoadState<[GetPatternPathsResponse]>.loading
   @State var favorited: Bool = false
   
-  @State var error: Error?
+  var selectedPath: PatternPath? {
+    let directionKey = route.directionList[selectedDirection].direction.key
+    return patternPaths.value?.first?.patternPaths.first { $0.directionKey == directionKey }
+  }
   
   func updatePathData() {
     apiManager.getPatternPaths(
       routeKeys: [route.key]
     )
       .sink(receiveCompletion: { completion in
-        if case .failure(let error) = completion {
-          self.error = error
+        if case .failure = completion {
+          patternPaths.fail()
         }
       }, receiveValue: { data in
-          patternPaths = data
-          selectedPath = patternPaths[0].patternPaths.filter({$0.directionKey == route.directionList[selectedDirection].direction.key}).first
+          patternPaths = .loaded(data)
       })
       .store(in: &apiManager.cancellables)
   }
@@ -94,7 +95,6 @@ struct RouteDetail: View {
             newSelected = 0
           }
           selectedDirection = newSelected
-          selectedPath = patternPaths[0].patternPaths.filter({$0.directionKey == route.directionList[selectedDirection].direction.key}).first
         }) {
           HStack(alignment: .center) {
             Image(systemName: "chevron.up.chevron.down")
@@ -117,15 +117,15 @@ struct RouteDetail: View {
       }
       
 
-      if (patternPaths.count > 0 && (error == nil)) {
+      if let selectedPath {
         Divider()
-        ForEach(Array(selectedPath!.patternPoints.enumerated()), id: \.element.key) { i, point in
-          if (point.stop != nil) {
+        ForEach(Array(selectedPath.patternPoints.enumerated()), id: \.element.key) { i, point in
+          if let stop = point.stop {
             StopCell(
-              stop: point.stop!,
+              stop: stop,
               // if we are the last element and there is another direction, use that direction for estimate
               // this fixed the "no departure times" that the last element on multidirection route would always have
-              direction: route.directionList.count > 1 && i == selectedPath!.patternPoints.count-1
+              direction: route.directionList.count > 1 && i == selectedPath.patternPoints.count-1
                 ? route.directionList[selectedDirection == 0 ? 1 : 0].direction
                 : route.directionList[selectedDirection].direction,
               route: route
@@ -135,15 +135,13 @@ struct RouteDetail: View {
         .listStyle(.plain)
         
 
+      } else if patternPaths.isLoading {
+        ProgressView()
+          .progressViewStyle(.circular)
+          .scaleEffect(1)
       } else {
-        if (error != nil) {
-          ErrorView(text: "There was an error loading the route")
-            .padding(.top, 16)
-        } else {
-          ProgressView()
-            .progressViewStyle(.circular)
-            .scaleEffect(1)
-        }
+        ErrorView(text: "There was an error loading the route")
+          .padding(.top, 16)
       }
     }.onAppear(perform: {
       updatePathData()

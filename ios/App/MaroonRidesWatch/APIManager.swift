@@ -16,8 +16,7 @@ enum NetworkError: Error {
 }
 
 class APIManager: ObservableObject {
-  @Published var baseData: GetBaseDataResponse?
-  @Published var error: Error?
+  @Published var baseData = LoadState<GetBaseDataResponse>.loading
   
   
   private var authKey: [String:String] = [:]
@@ -31,11 +30,11 @@ class APIManager: ObservableObject {
         self.getBaseData(auth: auth)
       }
       .sink(receiveCompletion: { completion in
-        if case .failure(let error) = completion {
-          self.error = error
+        if case .failure = completion {
+          self.baseData.fail()
         }
       }, receiveValue: { baseData in
-        self.baseData = baseData
+        self.baseData = .loaded(baseData)
       })
       .store(in: &cancellables)
     
