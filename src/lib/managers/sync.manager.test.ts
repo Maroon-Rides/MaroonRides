@@ -186,20 +186,30 @@ describe('SyncManager', () => {
   });
 
   it('shares one version check between startup and a sync', async () => {
-    mocks.getSupportedVersion.mockClear();
+    let answer = (_version: string) => {};
+    mocks.getSupportedVersion
+      .mockClear()
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    mocks.isSupported.mockReturnValue(false);
     const syncManager = new SyncManager();
-    await Promise.all([syncManager.start(), syncManager.sync()]);
-
+    const done = Promise.all([syncManager.start(), syncManager.sync()]);
+    await vi.advanceTimersByTimeAsync(0);
     expect(mocks.getSupportedVersion).toHaveBeenCalledOnce();
+    answer('9.0.0');
+    await done;
+
+    expect(syncManager.status).toBe(SyncStatus.UNSUPPORTED);
   });
 
   it('asks for the version again after a check failed', async () => {
+    mocks.getSupportedVersion.mockClear();
     mocks.isSupported.mockImplementationOnce(() => {
       throw new TypeError('Invalid Version');
     });
     const syncManager = await startedSyncManager();
     await syncManager.sync();
 
+    expect(mocks.getSupportedVersion).toHaveBeenCalledTimes(2);
     expect(syncManager.status).toBe(SyncStatus.SYNCED);
   });
 });
