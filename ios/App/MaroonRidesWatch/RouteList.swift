@@ -21,7 +21,7 @@ struct RouteList: View {
   }
   
   var body: some View {
-    if let routes = apiManager.baseData.value?.routes, !routes.isEmpty {
+    if let routes = apiManager.baseData.value?.routes.filter({ !$0.directionList.isEmpty }), !routes.isEmpty {
       List {
         // Favorites
         if (favorites.count > 0) {
