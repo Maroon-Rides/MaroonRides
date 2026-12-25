@@ -7,11 +7,13 @@ export enum ConnectionState {
   CONNECTED = 'connected',
   RECONNECTING = 'reconnecting',
   PAUSED = 'paused',
+  RESUMING = 'resuming',
 }
 
 const GRACE_MS: Partial<Record<ConnectionState, number>> = {
   [ConnectionState.CONNECTING]: FIRST_CONNECT_GRACE_MS,
   [ConnectionState.RECONNECTING]: RECONNECT_GRACE_MS,
+  [ConnectionState.RESUMING]: RECONNECT_GRACE_MS,
 };
 
 export class OfflineTracker {

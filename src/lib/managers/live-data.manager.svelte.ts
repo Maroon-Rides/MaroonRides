@@ -15,7 +15,6 @@ export class LiveDataManager {
   vehicles = $state.raw<LiveVehicle[]>([]);
 
   #connection = ConnectionState.IDLE;
-  #dropped = false;
   #departures = $state.raw<LiveDeparture[] | null>(null);
 
   /** Whether the subscribed route's departures have arrived over a connected socket. */
@@ -42,16 +41,15 @@ export class LiveDataManager {
     if (this.#connection !== ConnectionState.IDLE) return;
 
     this.#socket.on('connect', () => {
+      const wasDropped = this.#connection === ConnectionState.RECONNECTING;
       this.#setConnection(ConnectionState.CONNECTED);
       this.#selectRoute();
-      if (this.#dropped) onReconnected();
-      this.#dropped = false;
+      if (wasDropped) onReconnected();
     });
     this.#socket.on('disconnect', (reason) => {
       appLogger.i(`Live socket disconnected: ${reason}`);
       // The client also reports an attempt that fails after the transport opened.
       if (this.#connection !== ConnectionState.CONNECTED) return;
-      this.#dropped = true;
       this.#setConnection(ConnectionState.RECONNECTING);
     });
     this.#socket.on('connect_error', (error) =>
@@ -93,14 +91,13 @@ export class LiveDataManager {
   }
 
   #pause() {
-    this.#dropped = false;
     this.#setConnection(ConnectionState.PAUSED);
     this.#socket.disconnect();
   }
 
   #resume() {
     if (this.#connection !== ConnectionState.PAUSED) return;
-    this.#setConnection(ConnectionState.RECONNECTING);
+    this.#setConnection(ConnectionState.RESUMING);
     this.#socket.connect();
   }
 

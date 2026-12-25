@@ -10,7 +10,7 @@
   import { frontPageManager } from '$lib/managers/frontpage.manager.svelte';
   import { mapManager } from '$lib/managers/map.manager.svelte';
   import { liveDataManager } from '$lib/managers/live-data.manager.svelte';
-  import { syncManager, VersionStatus } from '$lib/managers/sync.manager.svelte';
+  import { syncManager, SyncStatus } from '$lib/managers/sync.manager.svelte';
   import { installDynamicType } from '$lib/utils/dynamic-type';
   import { migratePrefs } from '$lib/utils/prefs';
   import { queryClient } from '$lib/utils/queries';
@@ -34,7 +34,7 @@
     await migratePrefs();
     await frontPageManager.load();
     await syncManager.start();
-    if (syncManager.versionStatus === VersionStatus.UNSUPPORTED) return;
+    if (syncManager.status === SyncStatus.UNSUPPORTED) return;
 
     liveDataManager.connect(() => syncManager.sync());
     await syncManager.sync();
@@ -74,6 +74,6 @@
 
 <OfflinePill />
 
-{#if syncManager.versionStatus === VersionStatus.UNSUPPORTED}
+{#if syncManager.status === SyncStatus.UNSUPPORTED}
   <UpdateRequired />
 {/if}

@@ -23,9 +23,11 @@ import { DateTime } from 'luxon';
 const INITIAL_RETRY_DELAY_MS = 5_000;
 const MAX_RETRY_DELAY_MS = 5 * 60_000;
 
-export enum VersionStatus {
-  UNKNOWN = 'unknown',
-  SUPPORTED = 'supported',
+export enum SyncStatus {
+  STARTING = 'starting',
+  SYNCING = 'syncing',
+  SYNCED = 'synced',
+  FAILED = 'failed',
   UNSUPPORTED = 'unsupported',
 }
 
@@ -44,11 +46,11 @@ function fetchLines(acks: string[]) {
 }
 
 /** Owns every write to the local database, which is the sync stream and its cleanup. */
-class SyncManager {
-  #versionStatus = $state(VersionStatus.UNKNOWN);
-  #isSyncing = $state(false);
+export class SyncManager {
+  #status = $state(SyncStatus.STARTING);
   #lastSyncedAt = $state<DateTime | null>(null);
 
+  #versionCheck: Promise<boolean> | null = null;
   #startup: Promise<void> | null = null;
   #pendingSync: Promise<void> | null = null;
   #isPaused = false;
@@ -60,12 +62,8 @@ class SyncManager {
   // Writes run one at a time, since web SQLite has no locking of its own.
   #queue: Promise<void> = Promise.resolve();
 
-  get versionStatus() {
-    return this.#versionStatus;
-  }
-
-  get isSyncing() {
-    return this.#isSyncing;
+  get status() {
+    return this.#status;
   }
 
   get hasSyncedToday(): boolean {
@@ -83,17 +81,17 @@ class SyncManager {
     this.#retry.cancel();
     this.#pendingSync ??= this.#enqueue(async () => {
       this.#pendingSync = null;
-      this.#isSyncing = true;
       try {
         if (await this.#checkVersion()) {
+          this.#status = SyncStatus.SYNCING;
           await this.#runSync();
           this.#lastSyncedAt = DateTime.now();
+          await refreshDbQueries();
+          this.#status = SyncStatus.SYNCED;
         }
         this.#retry.reset();
       } catch (error) {
         this.#onSyncFailed(error);
-      } finally {
-        this.#isSyncing = false;
       }
     });
     return this.#pendingSync;
@@ -109,13 +107,17 @@ class SyncManager {
       this.#isPaused = false;
       this.sync();
     });
-    this.#enqueue(() => db.delete(timetable).where(lt(timetable.serviceDate, TODAY_SQL)));
+    this.#enqueue(async () => {
+      await db.delete(timetable).where(lt(timetable.serviceDate, TODAY_SQL));
+      await refreshDbQueries();
+    });
     await this.#checkVersion().catch((error) =>
       appLogger.w(`Version check failed: ${describeError(error)}`),
     );
   }
 
   #onSyncFailed(error: unknown) {
+    this.#status = SyncStatus.FAILED;
     // Resuming syncs again, so a retry would only run alongside it.
     if (this.#isPaused) {
       appLogger.w(`Sync failed in the background: ${describeError(error)}`);
@@ -125,22 +127,26 @@ class SyncManager {
     appLogger.w(`Sync failed, retrying in ${Math.round(delay)} ms: ${describeError(error)}`);
   }
 
-  #enqueue(task: () => PromiseLike<unknown>): Promise<void> {
+  #enqueue(task: () => Promise<void>): Promise<void> {
     this.#queue = this.#queue
       .then(task)
-      .then(refreshDbQueries)
       .catch((error) => appLogger.e(`Database task failed: ${describeError(error)}`));
     return this.#queue;
   }
 
-  async #checkVersion(): Promise<boolean> {
-    if (this.#versionStatus === VersionStatus.UNKNOWN) {
-      const minimumVersion = await getSupportedVersion();
-      this.#versionStatus = isAppVersionSupported(minimumVersion)
-        ? VersionStatus.SUPPORTED
-        : VersionStatus.UNSUPPORTED;
-    }
-    return this.#versionStatus === VersionStatus.SUPPORTED;
+  /** Asks the server once. Calls share the answer, and only a failure makes a later call ask again. */
+  #checkVersion(): Promise<boolean> {
+    this.#versionCheck ??= this.#requestVersionCheck().catch((error) => {
+      this.#versionCheck = null;
+      throw error;
+    });
+    return this.#versionCheck;
+  }
+
+  async #requestVersionCheck(): Promise<boolean> {
+    const isSupported = isAppVersionSupported(await getSupportedVersion());
+    if (!isSupported) this.#status = SyncStatus.UNSUPPORTED;
+    return isSupported;
   }
 
   async #runSync() {

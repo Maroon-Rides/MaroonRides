@@ -9,14 +9,19 @@
   import * as Tabs from '$lib/components/ui/tabs';
   import { useRoutes } from '$lib/data/app';
   import { frontPageManager } from '$lib/managers/frontpage.manager.svelte';
-  import { syncManager } from '$lib/managers/sync.manager.svelte';
+  import { syncManager, SyncStatus } from '$lib/managers/sync.manager.svelte';
   import { Preferences } from '@capacitor/preferences';
   import { Cog, Route } from '@lucide/svelte';
 
   let routes = useRoutes();
   // On first launch the database stays empty until the first sync lands.
   const isLoading = $derived(
-    routes.isLoading || (routes.data?.length === 0 && syncManager.isSyncing),
+    routes.isLoading ||
+      (routes.data?.length === 0 &&
+        [SyncStatus.STARTING, SyncStatus.SYNCING].includes(syncManager.status)),
+  );
+  const isFailed = $derived(
+    routes.isError || (routes.data?.length === 0 && syncManager.status === SyncStatus.FAILED),
   );
   const shownRoutes = $derived(frontPageManager.shownRoutes(routes.data ?? []));
 </script>
@@ -58,32 +63,18 @@
       </BottomSheet.Header>
     {/snippet}
 
-    {#if frontPageManager.selectedTab === 'all'}
-      <Card.Content class="flex flex-col gap-4 px-4 pt-4 pb-10">
-        {#if isLoading}
-          <Spinner class="size-6 self-center" />
-        {:else if routes.isError}
-          <p>Error loading routes: {routes.error.message}</p>
-        {/if}
+    <Card.Content class="flex flex-col gap-4 px-4 pt-4 pb-10">
+      {#if isLoading}
+        <Spinner class="size-6 self-center" />
+      {:else if isFailed}
+        <p class="text-center text-sm text-muted-foreground">Could not load routes</p>
+      {:else if frontPageManager.selectedTab === 'favorites' && shownRoutes.length === 0}
+        <p class="text-center text-sm text-muted-foreground">There are no favorited routes.</p>
+      {/if}
 
-        {#each shownRoutes as route}
-          <RouteRow {route} onclick={() => goto(`/route/${route.id}`)} />
-        {/each}
-      </Card.Content>
-    {:else if frontPageManager.selectedTab === 'favorites'}
-      <Card.Content class="flex flex-col gap-4 px-4 pt-4 pb-10">
-        {#if shownRoutes.length === 0 && !isLoading}
-          <p class="text-center text-sm text-muted-foreground">There are no favorited routes.</p>
-        {/if}
-
-        {#if isLoading}
-          <Spinner class="size-6 self-center" />
-        {/if}
-
-        {#each shownRoutes as route}
-          <RouteRow {route} onclick={() => goto(`/route/${route.id}`)} />
-        {/each}
-      </Card.Content>
-    {/if}
+      {#each shownRoutes as route}
+        <RouteRow {route} onclick={() => goto(`/route/${route.id}`)} />
+      {/each}
+    </Card.Content>
   </BottomSheet.Root>
 {/key}
