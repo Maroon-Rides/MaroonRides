@@ -1,13 +1,11 @@
 # Assets
 
-`icon.png` becomes the iOS, watchOS and Android legacy launcher icon, `icon-foreground.png` and `icon-background.png` are the Android adaptive icon layers, and `splash.png` / `splash-dark.png` are the light and dark launch screens.
+- `ios/App/App/AppIcon.icon` is the iOS icon. Open it in Icon Composer. Xcode makes the dark, clear and tinted icons, and the flat icons for iOS 18 and earlier, from this file.
+- `icon.png` is the watchOS and Android legacy icon.
+- `icon-foreground.png` and `icon-background.png` are the Android adaptive icon layers. The foreground is also the Android themed icon and the Android 12+ launch screen icon.
+- `splash.png` and `splash-dark.png` are the light and dark launch screens. Keep them at 2400 px or less. iOS shows a black launch screen for an image of more than 25 MB in memory.
+- `header-light.png` and `header-dark.png` are the images in the main README.
 
-Regenerate the per-platform sizes with:
+Do not run `@capacitor/assets` on these files. It replaces the iOS icon, it does not make the monochrome icon, it adds an inset to the Android layers, and it reformats `AndroidManifest.xml` and `project.pbxproj`.
 
-```sh
-pnpm dlx @capacitor/assets@3 generate --ios --android \
-  --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff' \
-  --splashBackgroundColor '#fbffff' --splashBackgroundColorDark '#191919'
-```
-
-Three things need undoing afterwards. The generator reformats `AndroidManifest.xml` and `project.pbxproj` without changing their meaning, so revert both. It also rewrites `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml` to inset each adaptive icon layer by 16.7%; the foreground artwork already carries its own padding, so those files intentionally reference the layers directly. Finally, it does not know about the watch target — copy `assets/icon.png` to `ios/App/MaroonRidesWatch/Assets.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png` by hand.
+When the art changes, write each platform file at its present size. The Android adaptive layers are 108dp, and the legacy icons are 48dp.
