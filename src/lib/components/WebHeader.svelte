@@ -1,5 +1,6 @@
 <script lang="ts">
-  import logo from '$lib/assets/logo.png';
+  import logoDark from '$lib/assets/logo-dark.svg';
+  import logoLight from '$lib/assets/logo-light.svg';
   import Button from '$lib/components/ui/button/button.svelte';
   import { detectStorePlatform, storeUrl } from '$lib/utils/app-store';
   import { Download } from '@lucide/svelte';
@@ -12,7 +13,8 @@
   class="fixed inset-x-0 top-0 z-20 flex h-(--web-header-height) items-center justify-between border-b bg-background px-4 dark:bg-card"
 >
   <div class="flex items-center gap-2">
-    <img src={logo} alt="" class="size-8 rounded-lg" />
+    <img src={logoLight} alt="" class="h-8 dark:hidden" />
+    <img src={logoDark} alt="" class="hidden h-8 dark:block" />
     <span class="text-lg font-semibold">Maroon Rides</span>
   </div>
 
