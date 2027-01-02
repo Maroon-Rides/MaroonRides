@@ -2,11 +2,17 @@
   "fill-specializations": [
     {
       "value": {
-        "solid": "srgb:0.36078,0.03922,0.07843,1.00000"
+        "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
       }
     },
     {
       "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.07059,0.06275,0.07059,1.00000"
+      }
+    },
+    {
+      "appearance": "tinted",
       "value": {
         "solid": "srgb:0.07059,0.06275,0.07059,1.00000"
       }
@@ -19,11 +25,17 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+                "solid": "srgb:0.07059,0.06275,0.07059,1.00000"
               }
             },
             {
               "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
               "value": {
                 "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
               }
@@ -49,13 +61,19 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+                "solid": "srgb:0.56078,0.12941,0.18824,1.00000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.84706,0.25098,0.30980,1.00000"
+                "solid": "srgb:0.72549,0.19608,0.26275,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.76863,0.76863,0.76863,1.00000"
               }
             }
           ],
