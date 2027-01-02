@@ -29,6 +29,7 @@ bun.lockb
 
 # Managed by Xcode
 **/Assets.xcassets/
+**/*.icon/
 
 # Managed by release-please
 /.release-please-manifest.json

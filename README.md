@@ -4,7 +4,10 @@
 
 We are building the best native mobile app for the Texas A&M University bus system.
 
-![maroonrides_header](https://github.com/user-attachments/assets/f85ba3ce-9ad9-49cc-aebc-f26d1cee1105)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.png">
+  <img alt="Maroon Rides on two phones, with the route map and a live bus route" src="assets/header-light.png">
+</picture>
 
 ## Stack
 
